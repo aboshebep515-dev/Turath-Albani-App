@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from pathlib import Path
-import re
 import sys
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "project_src")
@@ -8,21 +7,51 @@ src = root / "src"
 if not src.exists():
     raise SystemExit("Application source directory not found")
 
-# The claim may use Arabic-Indic digits, alternate spellings, or be outside src.
-# Search text-bearing application files throughout the extracted project.
-digits = r"(?:60|٦٠|۶۰)"
-claim = re.compile(
-    rf"(?s)[^.!؟\n]{{0,100}}(?:{digits})[^.!؟\n]{{0,100}}"
-    r"(?:كتاب|كتب)[^.!؟\n]{0,120}"
-    r"(?:مخزن|مخزنة|مخزنه|محلي|محلية|بدون\s*نت|بدون\s*إنترنت|بدون\s*انترنت)"
-    r"[^.!؟\n]{0,100}[.!؟]?",
-    re.I,
-)
-text_suffixes = {
-    ".tsx", ".ts", ".jsx", ".js", ".html", ".htm", ".json", ".md",
-    ".txt", ".xml", ".css", ".scss"
-}
+digits = ("60", "٦٠", "۶۰")
+book_words = ("كتاب", "كتب")
+storage_words = ("مخزن", "مخزنة", "مخزنه", "محلي", "محلية", "بدون نت", "بدون إنترنت", "بدون انترنت")
+text_suffixes = {".tsx", ".ts", ".jsx", ".js", ".html", ".htm", ".json", ".md", ".txt", ".xml", ".css", ".scss"}
 skip_parts = {"node_modules", ".git", "dist", "build", ".gradle"}
+
+def claim_spans(text):
+    spans = []
+    for digit in digits:
+        pos = 0
+        while True:
+            pos = text.find(digit, pos)
+            if pos < 0:
+                break
+            left = max(0, pos - 180)
+            right = min(len(text), pos + 320)
+            window = text[left:right]
+            if any(w in window for w in book_words) and any(w in window for w in storage_words):
+                # Prefer removing the quoted JSX/string value containing the claim.
+                qpos = [text.rfind(q, left, pos) for q in ('"', "'", '`')]
+                qpos = [q for q in qpos if q >= left]
+                start = max(qpos) + 1 if qpos else left
+                ends = [text.find(q, pos, right) for q in ('"', "'", '`')]
+                ends = [q for q in ends if q >= 0]
+                end = min(ends) if ends else right
+                # If no compact quoted phrase exists, trim to nearby sentence boundaries.
+                if end - start > 320 or pos - start > 180:
+                    candidates = [text.rfind(mark, left, pos) for mark in (".", "!", "؟", "\n")]
+                    start = max([x + 1 for x in candidates if x >= 0] or [left])
+                    candidates = [text.find(mark, pos, right) for mark in (".", "!", "؟", "\n")]
+                    end = min([x + 1 for x in candidates if x >= 0] or [right])
+                spans.append((start, end))
+            pos += len(digit)
+    # Merge overlapping spans.
+    merged = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+def contains_claim(text):
+    return bool(claim_spans(text))
+
 removed = 0
 scanned = 0
 for path in root.rglob("*"):
@@ -35,14 +64,13 @@ for path in root.rglob("*"):
     except (UnicodeDecodeError, OSError):
         continue
     scanned += 1
-    updated, count = claim.subn("", body)
-    if count:
-        path.write_text(updated, encoding="utf-8")
-        removed += count
+    spans = claim_spans(body)
+    if spans:
+        for start, end in reversed(spans):
+            body = body[:start] + body[end:]
+        path.write_text(body, encoding="utf-8")
+        removed += len(spans)
 
-# A build may contain the claim already removed by an earlier repair layer.
-# Do not fail merely because the exact claim was not found: verify its absence
-# across all text-bearing project files instead.
 remaining = []
 for path in root.rglob("*"):
     if not path.is_file() or path.suffix.lower() not in text_suffixes:
@@ -53,7 +81,7 @@ for path in root.rglob("*"):
         body = path.read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError):
         continue
-    if claim.search(body):
+    if contains_claim(body):
         remaining.append(str(path.relative_to(root)))
 if remaining:
     raise SystemExit("Misleading offline-books sentence remains: " + ", ".join(remaining))
@@ -62,9 +90,6 @@ reader = src / "components/TtsBookReaderView.tsx"
 if not reader.exists():
     raise SystemExit("TTS reader component not found")
 source = reader.read_text(encoding="utf-8")
-
-# Always show a back button in the reader. Use the parent navigation callback
-# when supplied; browser history is only a fallback, never the home action.
 conditional = '{onBack && <button type="button" onClick={onBack}'
 action = 'onClick={() => { if (onBack) onBack(); else window.history.back(); }}'
 if conditional in source:
@@ -75,7 +100,4 @@ if action not in source or "رجوع" not in source:
     raise SystemExit("Reader back button action or label missing")
 reader.write_text(source, encoding="utf-8")
 
-print(
-    f"Reader repair passed: removed {removed} misleading claim(s); "
-    f"verified absence across {scanned} text files; visible back button always rendered."
-)
+print(f"Reader repair passed: removed {removed} claim(s); verified absence across {scanned} text files; back button is always rendered.")
