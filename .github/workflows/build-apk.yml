@@ -37,62 +37,8 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      - name: Inspect extracted source
-        working-directory: project_src
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import collections
-          script = Path("scripts/build_zips.py")
-          print("===== BUILD SCRIPT START =====")
-          print(script.read_text(encoding="utf-8"))
-          print("===== SOURCE INVENTORY =====")
-          counts = collections.Counter(p.suffix.lower() for p in Path(".").rglob("*") if p.is_file())
-          for suffix, count in sorted(counts.items()):
-              if suffix in {".pdf", ".mp3", ".m4a", ".ogg", ".wav", ".jpg", ".jpeg", ".png", ".webp", ".json"}:
-                  print(suffix, count)
-          print("===== SOURCE INVENTORY END =====")
-          print("===== SOURCE FILE MAP =====")
-          for p in sorted(Path(".").rglob("*")):
-              if p.is_file() and ".git" not in p.parts:
-                  print(p.as_posix(), p.stat().st_size)
-          print("===== APP FEATURE REFERENCES =====")
-          terms = ("INITIAL_BOOKS", "quotes_gallery", "Notification", "notification", "serviceWorker", "showNotification", "generateImage", "image generation", "مكتبة الصور", "القارئ")
-          exts = {".js", ".jsx", ".ts", ".tsx", ".json", ".html", ".css"}
-          for p in Path(".").rglob("*"):
-              if p.is_file() and p.suffix.lower() in exts and p.stat().st_size < 5000000:
-                  try:
-                      data = p.read_text(encoding="utf-8")
-                  except Exception:
-                      continue
-                  found = [term for term in terms if term in data]
-                  if found:
-                      print(p.as_posix(), "MATCHES:", ", ".join(found))
-          print("===== APP FEATURE REFERENCES END =====")
-          def show_file(name):
-              p = Path(name)
-              if p.exists():
-                  print(f"===== FILE {name} =====")
-                  print(p.read_text(encoding="utf-8"))
-                  print(f"===== END FILE {name} =====")
-          for name in ("src/components/ImageGalleryView.tsx", "src/utils/galleryCardRenderer.ts", "src/services/notificationService.ts", "src/main.tsx", "package.json", "public/sw.js", "android/app/src/main/AndroidManifest.xml", "android/app/src/main/java/com/albani/heritage/MainActivity.kt", "android/app/src/main/java/com/albani/heritage/AlbaniReminderScheduler.kt", "src/data/initialData.ts", "src/data/importedBookMeta.ts", "src/data/dailySnippets.ts"):
-              show_file(name)
-          for name, terms in {
-              "src/App.tsx": ("online", "ImageGalleryView", "Notification", "notificationService", "sendBrowserNotification"),
-              "src/components/ImageGalleryView.tsx": ("const nextIndex", "setCustomCards", "newItem", "handleSave", "handleAdd"),
-              "src/components/BooksView.tsx": ("db.getBooks", "OfficialPdfReader", "INITIAL_BOOKS", "officialPdfUrls", "selectedBook"),
-          }.items():
-              p = Path(name)
-              if p.exists():
-                  lines = p.read_text(encoding="utf-8").splitlines()
-                  print(f"===== MATCHED LINES {name} =====")
-                  for i, line in enumerate(lines):
-                      if any(term in line for term in terms):
-                          lo, hi = max(0, i-3), min(len(lines), i+5)
-                          print(f"--- lines {lo+1}-{hi} ---")
-                          print("\\n".join(f"{j+1}: {lines[j]}" for j in range(lo, hi)))
-                  print(f"===== END MATCHED LINES {name} =====")
-          PY
+      - name: Apply online five-image gallery generation
+        run: python3 scripts/patch_project.py project_src
 
       - name: Build app files and books
         working-directory: project_src
@@ -183,6 +129,8 @@ jobs:
                       excluded_in_book_records += 1
               audio_ids = set(re.findall(r"official-m-\d+", html))
               audio_files = set(re.findall(r"audio_[A-Za-z0-9_-]+\.m4a", html))
+              dex_names = [n for n in names if re.fullmatch(r"classes\d*\.dex", n)]
+              native_gallery_notification = any(b"notifyGalleryReady" in apk.read(n) for n in dex_names)
 
               checks = {
                   "local_text_books": len(local_text_books) == 60,
@@ -194,6 +142,10 @@ jobs:
                   "audio_source": "https://alalbaani.com/uploads/audio/content/" in html,
                   "gallery_cards": isinstance(quotes, list) and len(quotes) == 1000,
                   "gallery_feature": "مكتبة الصور والبطاقات" in html,
+                  "gallery_auto_generator": "albani_gallery_auto_last_batch_v1" in html and "albani_gallery_cards_updated" in html,
+                  "gallery_generated_image_storage": "generatedImageData" in html,
+                  "gallery_notification_message": "في انتظارك خمس صور جديدة في مكتبة الصور" in html,
+                  "gallery_native_notification": native_gallery_notification,
                   "gallery_logo": prefix + "assets/gallery-watermark-logo.jpg" in names,
                   "reader": "القارئ" in html,
               }
