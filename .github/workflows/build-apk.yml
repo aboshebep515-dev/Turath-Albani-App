@@ -202,13 +202,6 @@ jobs:
           print("Application ID normalized in", p)
           PY
 
-      - name: Build APK
-        working-directory: project_src/android
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-
-
       - name: Repair individual audio controls and preserve cancelled partial downloads
         working-directory: project_src
         run: |
@@ -248,6 +241,46 @@ jobs:
           p.write_text(html, encoding="utf-8")
           print("Individual audio controls repaired; cancelling preserves partial download data.")
           PY
+
+      - name: Ensure visible search buttons in audio, books, and image gallery
+        working-directory: project_src
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/assets/public/index.html")
+          html = p.read_text(encoding="utf-8")
+
+          targets = [
+              ('audio', 'i.jsx("button",{type:"button",onClick:()=>N(p.trim()),className:"mt-2 w-full py-2 rounded-xl bg-amber-500 text-slate-950 font-bold font-cairo text-xs",children:"بحث"})'),
+              ('books', 'i.jsx("button",{type:"button",onClick:()=>Pa(E.trim()),className:"mt-2 w-full py-2 rounded-xl bg-amber-500 text-slate-950 font-bold font-cairo text-xs",children:"بحث"})'),
+              ('gallery', 'i.jsx("button",{type:"button",onClick:()=>L(S.trim()),className:"w-full md:w-auto px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold font-cairo text-xs shrink-0",children:"بحث"})'),
+          ]
+          for name, old in targets:
+              if html.count(old) != 1:
+                  raise SystemExit(f"{name} search button anchor count was {html.count(old)}, expected 1")
+              new = old.replace('children:"بحث"', 'children:"ابحث"').replace('text-xs"', 'text-xs cursor-pointer hover:bg-amber-400 transition-colors shadow-md"')
+              html = html.replace(old, new, 1)
+
+          checks = {
+              "audio": 'onClick:()=>N(p.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث برقم الشريط'):html.find('placeholder:"ابحث برقم الشريط')+1800],
+              "books": 'onClick:()=>Pa(E.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث باسم الكتاب، اسم المؤلف'):html.find('placeholder:"ابحث باسم الكتاب، اسم المؤلف')+1800],
+              "gallery": 'onClick:()=>L(S.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث داخل البطاقات'):html.find('placeholder:"ابحث داخل البطاقات')+1800],
+          }
+          if not all(checks.values()):
+              raise SystemExit("Search button verification failed: " + repr(checks))
+
+          p.write_text(html, encoding="utf-8")
+          print("Visible, labeled, clickable search buttons verified for audio, books, and image gallery.")
+          PY
+
+      - name: Build APK
+        working-directory: project_src/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
 
       - name: Verify final APK contents
         working-directory: project_src
@@ -309,6 +342,9 @@ jobs:
                   "native_resumable_audio_download": any(b"startAudioDownload" in apk.read(n) and b"pauseAudioDownload" in apk.read(n) and b"nativeAudioWebResponse" in apk.read(n) for n in dex_names),
                   "native_audio_range_playback": any(b"Partial Content" in apk.read(n) and b"getAudioDownloadUrl" in apk.read(n) for n in dex_names),
                   "audio_pause_cancel_controls": "إيقاف مؤقت" in html and "إلغاء" in html and "استئناف" in html,
+                  "audio_search_button": 'placeholder:"ابحث برقم الشريط' in html and 'onClick:()=>N(p.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث برقم الشريط'):html.find('placeholder:"ابحث برقم الشريط')+1800],
+                  "books_search_button": 'placeholder:"ابحث باسم الكتاب، اسم المؤلف' in html and 'onClick:()=>Pa(E.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث باسم الكتاب، اسم المؤلف'):html.find('placeholder:"ابحث باسم الكتاب، اسم المؤلف')+1800],
+                  "gallery_search_button": 'placeholder:"ابحث داخل البطاقات' in html and 'onClick:()=>L(S.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث داخل البطاقات'):html.find('placeholder:"ابحث داخل البطاقات')+1800],
                   "individual_audio_cancel_preserves_partial": "Co=k=>Po(k)" in html,
                   "audio_favorite_explicit_actions": "حذف من المفضلة" in html and "إضافة للمفضلة" in html,
                   "single_tape_download_button": "تحميل وحفظ أوفلاين" in html,
