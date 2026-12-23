@@ -161,74 +161,24 @@ jobs:
           print("Application ID normalized in", p)
           PY
 
-      - name: Configure persistent release signing
-        working-directory: project_src
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_KEYSTORE_PATH: /tmp/turath-release.keystore
-        run: |
-          set -euo pipefail
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [ -z "${!name:-}" ]; then
-              echo "::error::Missing GitHub Actions secret: $name"
-              exit 1
-            fi
-          done
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          test -s "$ANDROID_KEYSTORE_PATH"
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path("android/app/build.gradle")
-          if not p.exists():
-              raise SystemExit("Expected Groovy Gradle file android/app/build.gradle")
-          s = p.read_text(encoding="utf-8")
-          if "turathRelease" in s:
-              raise SystemExit("turathRelease signing config already exists")
-          bt = re.search(r'(?m)^\s*buildTypes\s*\{', s)
-          if not bt:
-              raise SystemExit("Gradle buildTypes block not found")
-          signing = '''
-              signingConfigs {
-                  turathRelease {
-                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
-                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-                  }
-              }
-          '''
-          s = s[:bt.start()] + signing + "\n" + s[bt.start():]
-          bt = re.search(r'(?m)^\s*buildTypes\s*\{', s)
-          release = re.search(r'(?m)^\s*release\s*\{', s[bt.end():])
-          if not release:
-              raise SystemExit("Gradle release build type not found")
-          pos = bt.end() + release.end()
-          s = s[:pos] + "\n            signingConfig signingConfigs.turathRelease" + s[pos:]
-          p.write_text(s, encoding="utf-8")
-          print("Persistent release signing configured")
-          PY
       - name: Build APK
         working-directory: project_src/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleDebug
 
 
       - name: Verify final APK contents
         working-directory: project_src
         run: |
-          apksigner verify --verbose --print-certs android/app/build/outputs/apk/release/*.apk
+          apksigner verify --verbose --print-certs android/app/build/outputs/apk/debug/*.apk
           python3 - <<'PY'
           from pathlib import Path
           import json
           import re
           import zipfile
 
-          apk_dir = Path("android/app/build/outputs/apk/release")
+          apk_dir = Path("android/app/build/outputs/apk/debug")
           apks = list(apk_dir.glob("*.apk"))
           if len(apks) != 1:
               raise SystemExit(f"Expected exactly one APK, found {len(apks)}")
@@ -300,5 +250,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Turath-Albani-APK
-          path: project_src/android/app/build/outputs/apk/release/*.apk
+          path: project_src/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
