@@ -240,7 +240,7 @@ jobs:
 
           for episode_id, number in original_numbers.items():
               pattern = re.compile(
-                  r'(\\[\\s*2\\s*,\\s*)\\d+(\\s*,\\s*")'
+                  r'(\[\s*2\s*,\s*)\d+(\s*,\s*")'
                   + re.escape(episode_id) + r'(")'
               )
               html, count = pattern.subn(
@@ -258,7 +258,7 @@ jobs:
 
           for episode_id, number in original_numbers.items():
               check = re.compile(
-                  r'\\[\\s*2\\s*,\\s*' + str(number)
+                  r'\[\s*2\s*,\s*' + str(number)
                   + r'\\s*,\\s*"' + re.escape(episode_id) + r'"'
               )
               if len(check.findall(html)) != 1:
