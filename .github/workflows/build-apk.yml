@@ -95,6 +95,9 @@ jobs:
           print("Repair source checks passed: 60 books, 8 articles/replies, native audio, and six search actions.")
           PY
 
+      - name: Remove misleading offline-books claim and ensure reader back navigation
+        run: python3 scripts/repair-reader-navigation.py project_src
+
       - name: Inspect embedded book reader integration
         working-directory: project_src
         run: |
@@ -460,7 +463,8 @@ jobs:
                   "book_download_controls": "تجهيز الكتب النصية" in html and "استئناف التنزيل" in html,
                   "eight_articles_and_replies": "art-8" in html and "رد الإمام الألباني على اتهامه بالإرجاء" in html and "رد الألباني على تضعيف حديث حذيفة" in html,
                   "gallery_redesign_footer": "صفحة تراث الألباني على فيسبوك" in html,
-                  "reader_back_action": "رجوع" in html,
+                  "reader_back_action": "رجوع" in html and "window.history.back()" in html,
+                  "misleading_offline_books_claim_removed": not re.search(r"هذه.{0,30}60.{0,80}(?:كتاب|كتب).{0,70}(?:مخزن|مخزنة|مخزنه).{0,60}(?:محلي|بدون|إنترنت|انترنت)", html, re.I),
                   "gallery_logo": prefix + "assets/gallery-watermark-logo.jpg" in names,
                   "reader": "القارئ" in html,
                   "pdf_reader_uses_direct_file": "/uploads/books/" in html and "viewerUrl" not in html,
