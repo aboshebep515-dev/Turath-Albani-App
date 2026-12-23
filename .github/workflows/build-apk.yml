@@ -83,12 +83,6 @@ jobs:
               "src/data/officialFullArchive.ts": ("official-", "officialPdfUrls", "أبي الحسن المأربي", "مشهور حسن سليمان", "علي بن حسن الحلبي"),
               "src/components/BooksView.tsx": ("db.getBooks", "OfficialPdfReader", "INITIAL_BOOKS", "officialPdfUrls", "selectedBook"),
           }.items():
-              "src/App.tsx": ("navigator.onLine", "addEventListener('online'", 'addEventListener("online"', "Notification", "ImageGalleryView", "Network"),
-              "src/components/BooksView.tsx": ("INITIAL_BOOKS", "OfficialPdfReader", "officialPdfUrls", "officialPageUrl", "book-"),
-              "src/data/booksData.ts": ("INITIAL_BOOKS", "official-97", "officialPdfUrls"),
-              "src/data/initialData.ts": ("INITIAL_BOOKS", "official-97"),
-              "src/services/db.ts": ("INITIAL_BOOKS", "book-"),
-          }.items():
               p = Path(name)
               if p.exists():
                   lines = p.read_text(encoding="utf-8").splitlines()
