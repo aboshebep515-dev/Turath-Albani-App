@@ -130,9 +130,9 @@ jobs:
 
               html = apk.read(index_name).decode("utf-8")
               quotes = json.loads(apk.read(quotes_name).decode("utf-8"))
-              books = [n for n in names if re.fullmatch(prefix + r"books_data/book-\\d+\\.json", n)]
-              audio_ids = set(re.findall(r"official-m-\\d+", html))
-              audio_files = set(re.findall(r"audio_[A-Za-z0-9_-]+\\.m4a", html))
+              books = [n for n in names if re.fullmatch(prefix + r"books_data/book-\d+\.json", n)]
+              audio_ids = set(re.findall(r"official-m-\d+", html))
+              audio_files = set(re.findall(r"audio_[A-Za-z0-9_-]+\.m4a", html))
 
               checks = {
                   "books": len(books) == 60,
