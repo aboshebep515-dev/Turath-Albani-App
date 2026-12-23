@@ -11,32 +11,40 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Combine and extract source ZIP
         run: |
           set -e
-          cat *part1* *part2* > combined.zip
+          cat *part1* *part2* > /tmp/combined.zip
           mkdir -p project_src
-          unzip -o combined.zip -d project_src
+          unzip -q -o /tmp/combined.zip -d project_src
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
 
-      - name: Verify Android project
+      - name: Build app files and books
+        working-directory: project_src
         run: |
-          test -f project_src/android/gradlew
-          test -f project_src/android/app/build.gradle
-          echo "Android project files found."
+          set -e
+          npm install
+          python3 scripts/build_zips.py --android-assets-only
+          test -s android/app/src/main/assets/public/index.html
+          test "$(ls android/app/src/main/assets/public/books_data/book-*.json | wc -l)" -eq 60
 
       - name: Build APK
         working-directory: project_src/android
@@ -44,8 +52,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Turath-Albani-APK
           path: project_src/android/app/build/outputs/apk/debug/*.apk
