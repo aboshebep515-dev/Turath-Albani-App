@@ -1,0 +1,67 @@
+
+name: Build Turath Albani APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Reassemble source ZIP
+        run: |
+          cat "albani-full-source-code.zip (1).part1" "albani-full-source-code.zip (1).part2" > source.zip
+          unzip -tq source.zip
+          mkdir extracted
+          unzip -q source.zip -d extracted
+
+      - name: Find project
+        run: |
+          FILE=$(find extracted -name package.json -not -path '*/node_modules/*' -print -quit)
+          test -n "$FILE"
+          echo "PROJECT_DIR=$(dirname "$FILE")" >> $GITHUB_ENV
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install and build
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run build
+
+      - name: Prepare Android
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          test -d android
+          npx cap sync android
+
+      - name: Build APK
+        working-directory: ${{ env.PROJECT_DIR }}/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Turath-Albani-APK
+          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
