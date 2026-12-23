@@ -85,26 +85,28 @@ jobs:
           print("WebView startup order fixed")
           PY
 
-      - name: Normalize Android application ID
+      - name: Set stable Android application ID
         working-directory: project_src
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
           import re
-          files = list(Path("android").rglob("*.gradle")) + list(Path("android").rglob("*.gradle.kts"))
-          changed = []
-          for p in files:
-              s = p.read_text(encoding="utf-8")
-              original = s
-              s = re.sub(r'(?m)^\\s*applicationIdSuffix\\s*(?:=\\s*)?["\\']\\.debug["\\']\\s*$', '', s)
-              s = s.replace("com.albani.heritage.debug", "com.albani.heritage")
-              if s != original:
-                  p.write_text(s, encoding="utf-8")
-                  changed.append(str(p))
-          if not changed:
-              raise SystemExit("No Gradle application ID debug suffix was found to normalize")
-          print("Normalized Gradle files:", changed)
+          candidates = [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]
+          p = next((x for x in candidates if x.exists()), None)
+          if p is None:
+              raise SystemExit("Android app Gradle file not found")
+          s = p.read_text(encoding="utf-8")
+          s = re.sub(r'(?m)^\\s*applicationIdSuffix\\s*(?:=\\s*)?.*$', '', s)
+          if re.search(r'(?m)^\\s*applicationId\\s*(?:=\\s*)?["\\']', s):
+              s = re.sub(r'(?m)^(\\s*applicationId\\s*(?:=\\s*)?["\\'])[^"\\']*(["\\'])', r'\\1com.albani.heritage\\2', s, count=1)
+          else:
+              m = re.search(r'(?m)^\\s*defaultConfig\\s*\\{', s)
+              if not m:
+                  raise SystemExit("Gradle defaultConfig block not found")
+              s = s[:m.end()] + '\\n        applicationId "com.albani.heritage"' + s[m.end():]
+          p.write_text(s, encoding="utf-8")
+          print("Application ID forced to com.albani.heritage in", p)
           PY
 
       - name: Build APK
