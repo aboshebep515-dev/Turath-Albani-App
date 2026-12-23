@@ -341,3 +341,10 @@ for source_file in (root / "src").rglob("*"):
 pdf_reader_path = root / "src/components/OfficialPdfReader.tsx"
 print("\\n--- FULL OFFICIAL PDF READER SOURCE ---")
 print(pdf_reader_path.read_text(encoding="utf-8"))
+
+# INSPECT PDF DEPENDENCIES
+for rel in ["package.json", "android/app/build.gradle", "android/app/build.gradle.kts"]:
+    candidate = root / rel
+    if candidate.exists():
+        print("\\n--- " + rel + " ---")
+        print(candidate.read_text(encoding="utf-8")[:16000])
