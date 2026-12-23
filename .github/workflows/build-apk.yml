@@ -129,7 +129,7 @@ jobs:
               if not p.is_file() or p.suffix not in {".tsx", ".ts", ".jsx", ".js"}:
                   continue
               lines = p.read_text(encoding="utf-8", errors="ignore").splitlines()
-              hits = [i for i, line in enumerate(lines) if "TtsBookReaderView" in line or "onBack=" in line]
+              hits = [i for i, line in enumerate(lines) if "TtsBookReaderView" in line or "onBack=" in line or "handleGoBack" in line]
               if hits:
                   print(f"\\n===== {p} =====", flush=True)
                   shown = set()
