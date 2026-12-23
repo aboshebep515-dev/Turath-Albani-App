@@ -20,17 +20,6 @@ jobs:
           mkdir -p project_src
           unzip -q -o /tmp/combined.zip -d project_src
 
-      - name: Inspect fatwa data and database source
-        working-directory: project_src
-        run: |
-          set -euo pipefail
-          echo '===== FATWA DATA FILES ====='
-          find . -type f \( -iname '*fatwa*' -o -iname '*jeddah*' \) | head -100
-          echo '===== FATWA TYPE AND DB ====='
-          grep -R -n -E 'interface Fatwa|type Fatwa|getFatwas|fatwas' src/types* src/services/db* src/data 2>/dev/null | head -220 || true
-          echo '===== DATA TREE ====='
-          find . -maxdepth 3 -type f \( -iname '*.json' -o -iname '*.ts' -o -iname '*.tsx' \) | grep -Ei 'fatwa|data|db' | head -100
-
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
