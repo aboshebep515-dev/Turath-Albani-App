@@ -336,3 +336,8 @@ for source_file in (root / "src").rglob("*"):
                     if j not in shown:
                         print(f"{j+1}: {lines[j][:500]}")
                         shown.add(j)
+
+# PRINT PDF READER SOURCE FOR TARGETED REPAIR
+pdf_reader_path = root / "src/components/OfficialPdfReader.tsx"
+print("\\n--- FULL OFFICIAL PDF READER SOURCE ---")
+print(pdf_reader_path.read_text(encoding="utf-8"))
