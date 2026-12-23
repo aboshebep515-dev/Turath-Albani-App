@@ -75,7 +75,7 @@ jobs:
                   print(f"===== FILE {name} =====")
                   print(p.read_text(encoding="utf-8"))
                   print(f"===== END FILE {name} =====")
-          for name in ("src/components/ImageGalleryView.tsx", "src/utils/galleryCardRenderer.ts", "src/services/notificationService.ts", "src/main.tsx", "package.json", "public/sw.js", "android/app/src/main/AndroidManifest.xml", "android/app/src/main/java/com/albani/heritage/MainActivity.kt", "android/app/src/main/java/com/albani/heritage/AlbaniReminderScheduler.kt", "src/data/initialData.ts", "src/data/importedBookMeta.ts"):
+          for name in ("src/components/ImageGalleryView.tsx", "src/utils/galleryCardRenderer.ts", "src/services/notificationService.ts", "src/main.tsx", "package.json", "public/sw.js", "android/app/src/main/AndroidManifest.xml", "android/app/src/main/java/com/albani/heritage/MainActivity.kt", "android/app/src/main/java/com/albani/heritage/AlbaniReminderScheduler.kt", "src/data/initialData.ts", "src/data/importedBookMeta.ts", "src/data/dailySnippets.ts"):
               show_file(name)
           for name, terms in {
               "src/App.tsx": ("online", "ImageGalleryView", "Notification", "notificationService", "sendBrowserNotification"),
