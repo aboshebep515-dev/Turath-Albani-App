@@ -64,6 +64,9 @@ jobs:
           python3 /tmp/repair_project.py project_src
           python3 /tmp/repair_project_extra.py project_src
           python3 /tmp/repair_native_audio.py project_src
+          echo '===== FINAL FATWAS SOURCE AFTER REPAIR ====='
+          sed -n '1,240p' project_src/src/components/FatwasView.tsx
+          echo '===== END FINAL FATWAS SOURCE ====='
           python3 - <<'PY'
           from pathlib import Path
           root = Path("project_src")
