@@ -75,12 +75,11 @@ jobs:
                   print(f"===== FILE {name} =====")
                   print(p.read_text(encoding="utf-8"))
                   print(f"===== END FILE {name} =====")
-          for name in ("src/components/ImageGalleryView.tsx", "src/utils/galleryCardRenderer.ts", "src/services/notificationService.ts", "src/main.tsx", "package.json", "public/sw.js", "android/app/src/main/AndroidManifest.xml", "android/app/src/main/java/com/albani/heritage/MainActivity.kt", "src/data/initialData.ts", "src/data/importedBookMeta.ts"):
+          for name in ("src/components/ImageGalleryView.tsx", "src/utils/galleryCardRenderer.ts", "src/services/notificationService.ts", "src/main.tsx", "package.json", "public/sw.js", "android/app/src/main/AndroidManifest.xml", "android/app/src/main/java/com/albani/heritage/MainActivity.kt", "android/app/src/main/java/com/albani/heritage/AlbaniReminderScheduler.kt", "src/data/initialData.ts", "src/data/importedBookMeta.ts"):
               show_file(name)
           for name, terms in {
               "src/App.tsx": ("online", "ImageGalleryView", "Notification", "notificationService", "sendBrowserNotification"),
               "src/components/ImageGalleryView.tsx": ("const nextIndex", "setCustomCards", "newItem", "handleSave", "handleAdd"),
-              "src/data/officialFullArchive.ts": ("official-", "officialPdfUrls", "أبي الحسن المأربي", "مشهور حسن سليمان", "علي بن حسن الحلبي"),
               "src/components/BooksView.tsx": ("db.getBooks", "OfficialPdfReader", "INITIAL_BOOKS", "officialPdfUrls", "selectedBook"),
           }.items():
               p = Path(name)
