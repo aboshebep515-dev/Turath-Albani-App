@@ -126,6 +126,40 @@ jobs:
           test -s android/app/src/main/assets/public/index.html
           test "$(ls android/app/src/main/assets/public/books_data/book-*.json | wc -l)" -eq 60
 
+      - name: Repair Android local text-book loading and reader search controls
+        working-directory: project_src
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/assets/public/index.html")
+          html = p.read_text(encoding="utf-8")
+
+          old_loader = 'for(const n of[`./books_data/${o}.json`,`/books_data/${o}.json`])try{const c=yield fetch(n);if(!c.ok)continue;const m=yield c.json();if(m&&Array.isArray(m.chapters)&&m.chapters.length>0)return cy(o,m),m}catch(c){}return null'
+          new_loader = '''const paths=[];try{paths.push(new URL(`books_data/${o}.json`,document.baseURI).href)}catch(c){}try{paths.push(new URL(`/books_data/${o}.json`,window.location.origin).href)}catch(c){}try{paths.push(new URL(`/assets/public/books_data/${o}.json`,window.location.origin).href)}catch(c){}paths.push(`https://appassets.androidplatform.net/assets/public/books_data/${o}.json`,`https://localhost/books_data/${o}.json`,`file:///android_asset/public/books_data/${o}.json`);for(const n of [...new Set(paths)])try{const c=yield fetch(n,{cache:"no-store"});if(!c.ok)continue;const m=yield c.json();if(m&&Array.isArray(m.chapters)&&m.chapters.length>0){yield cy(o,m);return m}}catch(c){}return null'''
+          if html.count(old_loader) != 1:
+              raise SystemExit(f"Local book loader anchor count: {html.count(old_loader)}")
+          html = html.replace(old_loader, new_loader, 1)
+
+          targets = [
+              ("hadith_grades", 'i.jsx("button",{type:"button",onClick:()=>p(b.trim()),className:"mt-2 w-full py-2 rounded-xl bg-amber-500 text-slate-950 font-bold font-cairo text-xs",children:"بحث"})'),
+              ("reader_books", 'i.jsx("button",{type:"button",onClick:()=>P(g.trim()),className:"mt-2 w-full py-2 rounded-xl bg-amber-500 text-slate-950 font-bold font-cairo text-xs",children:"بحث"})'),
+          ]
+          for name, old in targets:
+              if html.count(old) != 1:
+                  raise SystemExit(f"{name} search button anchor count: {html.count(old)}")
+              new = old.replace('text-xs"', 'text-xs cursor-pointer hover:bg-amber-400 transition-colors shadow-md"').replace('children:"بحث"', 'children:"ابحث"')
+              html = html.replace(old, new, 1)
+
+          if 'document.baseURI).href' not in html or 'appassets.androidplatform.net/assets/public/books_data/' not in html:
+              raise SystemExit("Android local book fallback paths missing")
+          if 'onClick:()=>p(b.trim())' not in html or 'onClick:()=>P(g.trim())' not in html:
+              raise SystemExit("Reader search callbacks missing")
+          p.write_text(html, encoding="utf-8")
+          print("Android local text-book loading and both reader search buttons repaired")
+          PY
+
       - name: Remove platform attribution from book cards only
         working-directory: project_src
         run: |
@@ -366,7 +400,10 @@ jobs:
                   "audio_pause_cancel_controls": "إيقاف مؤقت" in html and "إلغاء" in html and "استئناف" in html,
                   "audio_search_button": 'placeholder:"ابحث برقم الشريط' in html and 'onClick:()=>N(p.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث برقم الشريط'):html.find('placeholder:"ابحث برقم الشريط')+1800],
                   "books_search_button": 'placeholder:"ابحث باسم الكتاب، اسم المؤلف' in html and 'onClick:()=>Pa(E.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث باسم الكتاب، اسم المؤلف'):html.find('placeholder:"ابحث باسم الكتاب، اسم المؤلف')+1800],
-                  "gallery_search_button": 'placeholder:"ابحث داخل البطاقات' in html and 'onClick:()=>L(S.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث داخل البطاقات'):html.find('placeholder:"ابحث داخل البطاقات')+1800],
+                  "hadith_grades_search_button": 'placeholder:"ابحث في الأحكام الحديثية، المرجع، أو نص الحديث..."' in html and 'onClick:()=>p(b.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث في الأحكام الحديثية'):html.find('placeholder:"ابحث في الأحكام الحديثية')+1800],
+              "reader_books_search_button": 'placeholder:"ابحث باسم الكتاب..."' in html and 'onClick:()=>P(g.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث باسم الكتاب..."'):html.find('placeholder:"ابحث باسم الكتاب..."')+1200],
+              "android_local_book_loader": 'appassets.androidplatform.net/assets/public/books_data/' in html and 'document.baseURI).href' in html,
+              "gallery_search_button": 'placeholder:"ابحث داخل البطاقات' in html and 'onClick:()=>L(S.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث داخل البطاقات'):html.find('placeholder:"ابحث داخل البطاقات')+1800],
                   "individual_audio_cancel_preserves_partial": "Co=k=>Po(k)" in html,
                   "audio_favorite_explicit_actions": "حذف من المفضلة" in html and "إضافة للمفضلة" in html,
                   "single_tape_download_button": "تحميل وحفظ أوفلاين" in html,
