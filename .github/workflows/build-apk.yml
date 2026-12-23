@@ -68,7 +68,7 @@ jobs:
           if len(books) != 60:
               raise SystemExit(f"Expected 60 local text books, found {len(books)}")
           index = (root / "src/data/localBooksIndex.ts").read_text(encoding="utf-8")
-          if index.count("bookId:") != 60:
+          if index.count('"bookId":') != 60:
               raise SystemExit("Local book index does not contain exactly 60 books")
           articles = (root / "src/data/initialData.ts").read_text(encoding="utf-8")
           if "id: 'art-7'" not in articles or "id: 'art-8'" not in articles:
