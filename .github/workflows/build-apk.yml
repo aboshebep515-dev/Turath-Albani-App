@@ -91,22 +91,22 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
           candidates = [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]
           p = next((x for x in candidates if x.exists()), None)
           if p is None:
               raise SystemExit("Android app Gradle file not found")
-          s = p.read_text(encoding="utf-8")
-          s = re.sub(r'(?m)^\\s*applicationIdSuffix\\s*(?:=\\s*)?.*$', '', s)
-          if re.search(r'(?m)^\\s*applicationId\\s*(?:=\\s*)?["\\']', s):
-              s = re.sub(r'(?m)^(\\s*applicationId\\s*(?:=\\s*)?["\\'])[^"\\']*(["\\'])', r'\\1com.albani.heritage\\2', s, count=1)
-          else:
-              m = re.search(r'(?m)^\\s*defaultConfig\\s*\\{', s)
-              if not m:
+          lines = p.read_text(encoding="utf-8").splitlines()
+          lines = [line for line in lines if "applicationIdSuffix" not in line]
+          lines = [line.replace("com.albani.heritage.debug", "com.albani.heritage") for line in lines]
+          if not any("applicationId" in line for line in lines):
+              for i, line in enumerate(lines):
+                  if line.strip().startswith("defaultConfig") and "{" in line:
+                      lines.insert(i + 1, '        applicationId "com.albani.heritage"')
+                      break
+              else:
                   raise SystemExit("Gradle defaultConfig block not found")
-              s = s[:m.end()] + '\\n        applicationId "com.albani.heritage"' + s[m.end():]
-          p.write_text(s, encoding="utf-8")
-          print("Application ID forced to com.albani.heritage in", p)
+          p.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          print("Application ID normalized in", p)
           PY
 
       - name: Build APK
