@@ -142,7 +142,7 @@ end = data.find("export const INITIAL_ARTICLES", start)
 if start < 0 or end < 0:
     raise SystemExit("Could not locate INITIAL_FATWAS data block")
 block = data[start:end]
-topics = re.findall(r"topic:\\s*'([^']*)'", block)
+topics = re.findall(r"topic:\s*'([^']*)'", block)
 counts = {topic: topics.count(topic) for topic in sorted(set(topics))}
 print("FATWA_REPAIR_VERIFIED: 8 topic buttons; normalized aliases; combined topic+search filtering; title/question/answer/topic/location/source search; result count and empty state.")
 print(f"Existing initial fatwa records: {len(topics)}; topic counts: {counts}")
