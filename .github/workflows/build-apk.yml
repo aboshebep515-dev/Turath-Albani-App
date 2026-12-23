@@ -464,7 +464,11 @@ jobs:
                   "eight_articles_and_replies": "art-8" in html and "رد الإمام الألباني على اتهامه بالإرجاء" in html and "رد الألباني على تضعيف حديث حذيفة" in html,
                   "gallery_redesign_footer": "صفحة تراث الألباني على فيسبوك" in html,
                   "reader_back_action": "رجوع" in html and "window.history.back()" in html,
-                  "misleading_offline_books_claim_removed": not re.search(r"(?s)[^.!؟\\n]{0,100}(?:60|٦٠|۶۰)[^.!؟\\n]{0,100}(?:كتاب|كتب)[^.!؟\\n]{0,120}(?:مخزن|مخزنة|مخزنه|محلي|محلية|بدون\\s*نت|بدون\\s*إنترنت|بدون\\s*انترنت)[^.!؟\\n]{0,100}[.!؟]?", html, re.I),
+                  "misleading_offline_books_claim_removed": not any(
+                      any(word in html[max(0, html.find(digit) - 180):html.find(digit) + 320] for word in ("كتاب", "كتب"))
+                      and any(word in html[max(0, html.find(digit) - 180):html.find(digit) + 320] for word in ("مخزن", "مخزنة", "مخزنه", "محلي", "محلية", "بدون نت", "بدون إنترنت", "بدون انترنت"))
+                      for digit in ("60", "٦٠", "۶۰") if html.find(digit) >= 0
+                  ),
                   "gallery_logo": prefix + "assets/gallery-watermark-logo.jpg" in names,
                   "reader": "القارئ" in html,
                   "pdf_reader_uses_direct_file": "/uploads/books/" in html and "viewerUrl" not in html,
