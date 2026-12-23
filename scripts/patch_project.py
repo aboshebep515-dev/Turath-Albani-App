@@ -319,38 +319,93 @@ replace_once(
 print("Applied automatic five-image gallery generation and notification patch.")
 
 
-# TEMPORARY PDF NAVIGATION DIAGNOSTICS
-for source_file in (root / "src").rglob("*"):
-    if source_file.is_file() and source_file.suffix.lower() in {".ts", ".tsx", ".js", ".jsx"}:
-        try:
-            source_text = source_file.read_text(encoding="utf-8")
-        except Exception:
-            continue
-        lines = source_text.splitlines()
-        hits = [i for i, line in enumerate(lines) if any(term in line.lower() for term in ("window.open", "location.href", "window.location", "target=\"_blank\"", ".pdf"))]
-        if hits:
-            print(f"\n--- PDF NAV SOURCE: {source_file.relative_to(root)} ---")
-            shown = set()
-            for i in hits:
-                for j in range(max(0, i-3), min(len(lines), i+4)):
-                    if j not in shown:
-                        print(f"{j+1}: {lines[j][:500]}")
-                        shown.add(j)
 
-# PRINT PDF READER SOURCE FOR TARGETED REPAIR
-pdf_reader_path = root / "src/components/OfficialPdfReader.tsx"
-print("\\n--- FULL OFFICIAL PDF READER SOURCE ---")
-print(pdf_reader_path.read_text(encoding="utf-8"))
 
-# INSPECT PDF DEPENDENCIES
-for rel in ["package.json", "android/app/build.gradle", "android/app/build.gradle.kts"]:
-    candidate = root / rel
-    if candidate.exists():
-        print("\\n--- " + rel + " ---")
-        print(candidate.read_text(encoding="utf-8")[:16000])
+# Keep PDF reading inside the app: never route through the website PDF viewer.
+replace_once(
+    "src/components/OfficialPdfReader.tsx",
+    """  Download,
+  ExternalLink,
+""",
+    ""
+)
+replace_once(
+    "src/components/OfficialPdfReader.tsx",
+    """  const iframeSrc = \`\${activeVolume.viewerUrl}\${reloadNonce > 0 ? \`&r=\${reloadNonce}\` : ''}\`;""",
+    """  const iframeSrc = \`\${activeVolume.pdfUrl}\${reloadNonce > 0 ? \`?r=\${reloadNonce}\` : ''}\`;"""
+)
+replace_once(
+    "src/components/OfficialPdfReader.tsx",
+    """          <a
+            href={activeVolume.pdfUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            download
+            className="p-1.5 rounded-lg bg-[#0E291C] border border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/20"
+            title="فتح أو تحميل ملف PDF الأصلي"
+          >
+            <Download className="w-4 h-4" />
+          </a>
 
-# INSPECT PDF FETCH AND CACHE
-cache_path = root / "src/services/bookPageCache.ts"
-cache_lines = cache_path.read_text(encoding="utf-8").splitlines()
-print("\\n--- BOOK PAGE CACHE FETCH SECTION ---")
-print("\\n".join(f"{i+1}: {line}" for i, line in enumerate(cache_lines[390:500], start=390)))
+          {book.officialPageUrl && (
+            <a
+              href={book.officialPageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex p-1.5 rounded-lg bg-[#0E291C] border border-amber-500/30 text-amber-300 hover:bg-amber-500/20"
+              title="صفحة الكتاب في المنصة الرسمية"
+            >
+              <ExternalLink className="w-4 h-4" />
+            </a>
+          )}""",
+    ""
+)
+replace_once(
+    "src/components/OfficialPdfReader.tsx",
+    """          <div className="flex items-center gap-2">
+            <a
+              href={activeVolume.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 font-cairo font-bold flex items-center gap-1"
+            >
+              <Download className="w-3 h-3" />
+              <span>فتح PDF مباشرة</span>
+            </a>
+            {book.officialPageUrl && (
+              <a
+                href={book.officialPageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 font-cairo font-bold flex items-center gap-1"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>المصدر الرسمي</span>
+              </a>
+            )}
+          </div>""",
+    """          <span className="text-emerald-200/80 font-cairo text-xs">
+            ملف PDF مباشر داخل قارئ التطبيق؛ لا تُفتح صفحة الموقع.
+          </span>"""
+)
+replace_once(
+    "src/components/OfficialPdfReader.tsx",
+    """يُعرض الكتاب مباشرةً من المنصة الرسمية (يتطلب اتصالاً بالإنترنت مع الحفاظ الكامل على جودة PDF الأصلية).""",
+    """يُعرض ملف PDF داخل قارئ التطبيق دون فتح صفحات الموقع."""
+)
+
+# Remove website viewer/page destinations from the official book catalog.
+catalog_path = root / "src/data/booksData.ts"
+catalog_lines = catalog_path.read_text(encoding="utf-8").splitlines()
+catalog_lines = [
+    line for line in catalog_lines
+    if '"officialPageUrl"' not in line and '"viewerUrl"' not in line
+]
+catalog_path.write_text("\n".join(catalog_lines) + "\n", encoding="utf-8")
+
+reader_source = (root / "src/components/OfficialPdfReader.tsx").read_text(encoding="utf-8")
+if "activeVolume.viewerUrl" in reader_source or "book.officialPageUrl" in reader_source:
+    raise SystemExit("Website navigation remains in the PDF reader")
+if "activeVolume.pdfUrl" not in reader_source:
+    raise SystemExit("Direct PDF source is missing from the in-app reader")
+print("PDF reader patched: direct PDF file only; website viewer/page links removed.")
