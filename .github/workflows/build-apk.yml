@@ -160,6 +160,49 @@ jobs:
           print("Android local text-book loading and both reader search buttons repaired")
           PY
 
+      - name: Restore original tape numbers in official audio series
+        working-directory: project_src
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android/app/src/main/assets/public/index.html")
+          html = p.read_text(encoding="utf-8")
+
+          # Restore official tape numbers from the titles; keep IDs and URLs unchanged.
+          original_numbers = {
+              "official-ep-s7-6": 6, "official-ep-s7-7": 7,
+              "official-ep-s7-8": 8, "official-ep-s7-9": 9,
+              "official-ep-s7-10": 10, "official-ep-s7-11": 11,
+              "official-ep-s7-12": 12, "official-ep-s7-5": 5,
+              "official-ep-s7-4": 4,
+              "official-m-5720": 2, "official-m-5721": 3,
+              "official-m-5722": 4, "official-m-5723": 5,
+              "official-m-5724": 7, "official-m-5725": 8,
+              "official-m-5726": 1, "official-m-5727": 6,
+              "official-m-5986": 4, "official-m-5987": 5,
+              "official-m-5988": 6, "official-m-5989": 7,
+              "official-m-5990": 8, "official-m-5991": 9,
+              "official-m-5992": 10, "official-m-5993": 11,
+              "official-m-5994": 12, "official-m-5995": 3,
+          }
+          for episode_id, number in original_numbers.items():
+              pattern = re.compile(r'(\[\s*\d+\s*,\s*)\d+(\s*,\s*")' + re.escape(episode_id) + r'(")')
+              html, count = pattern.subn(lambda m: m.group(1) + str(number) + m.group(2) + episode_id + m.group(3), html)
+              if count != 1:
+                  raise SystemExit(f"Expected one record for {episode_id}, found {count}")
+
+          for episode_id, number in original_numbers.items():
+              pattern = re.compile(r'\[\s*\d+\s*,\s*' + str(number) + r'\s*,\s*"' + re.escape(episode_id) + r'"')
+              if not pattern.search(html):
+                  raise SystemExit(f"Original tape number verification failed: {episode_id} -> {number}")
+
+          p.write_text(html, encoding="utf-8")
+          print(f"Restored {len(original_numbers)} original tape numbers without changing episode IDs or audio URLs.")
+          PY
+
       - name: Remove platform attribution from book cards only
         working-directory: project_src
         run: |
@@ -403,6 +446,11 @@ jobs:
                   "hadith_grades_search_button": 'placeholder:"ابحث في الأحكام الحديثية، المرجع، أو نص الحديث..."' in html and 'onClick:()=>p(b.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث في الأحكام الحديثية'):html.find('placeholder:"ابحث في الأحكام الحديثية')+1800],
               "reader_books_search_button": 'placeholder:"ابحث باسم الكتاب..."' in html and 'onClick:()=>P(g.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث باسم الكتاب..."'):html.find('placeholder:"ابحث باسم الكتاب..."')+1200],
               "android_local_book_loader": 'appassets.androidplatform.net/assets/public/books_data/' in html and 'document.baseURI).href' in html,
+              "original_audio_tape_numbers": all(re.search(r'\[\s*\d+\s*,\s*' + str(n) + r'\s*,\s*"' + re.escape(eid) + r'"', html) for eid, n in {
+                  "official-ep-s7-6":6,"official-ep-s7-7":7,"official-ep-s7-8":8,"official-ep-s7-9":9,"official-ep-s7-10":10,"official-ep-s7-11":11,"official-ep-s7-12":12,"official-ep-s7-5":5,"official-ep-s7-4":4,
+                  "official-m-5720":2,"official-m-5721":3,"official-m-5722":4,"official-m-5723":5,"official-m-5724":7,"official-m-5725":8,"official-m-5726":1,"official-m-5727":6,
+                  "official-m-5986":4,"official-m-5987":5,"official-m-5988":6,"official-m-5989":7,"official-m-5990":8,"official-m-5991":9,"official-m-5992":10,"official-m-5993":11,"official-m-5994":12,"official-m-5995":3,
+              }.items()),
               "gallery_search_button": 'placeholder:"ابحث داخل البطاقات' in html and 'onClick:()=>L(S.trim())' in html and 'children:"ابحث"' in html[html.find('placeholder:"ابحث داخل البطاقات'):html.find('placeholder:"ابحث داخل البطاقات')+1800],
                   "individual_audio_cancel_preserves_partial": "Co=k=>Po(k)" in html,
                   "audio_favorite_explicit_actions": "حذف من المفضلة" in html and "إضافة للمفضلة" in html,
