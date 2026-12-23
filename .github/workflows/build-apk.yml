@@ -147,12 +147,25 @@ jobs:
 
               html = apk.read(index_name).decode("utf-8")
               quotes = json.loads(apk.read(quotes_name).decode("utf-8"))
-              books = [n for n in names if re.fullmatch(prefix + r"books_data/book-\d+\.json", n)]
-              audio_ids = set(re.findall(r"official-m-\d+", html))
-              audio_files = set(re.findall(r"audio_[A-Za-z0-9_-]+\.m4a", html))
+              local_text_books = [n for n in names if re.fullmatch(prefix + r"books_data/book-\d+\.json", n)]
+              catalog_ids = re.findall(r'id:"(official-\d+)"', html)
+              pdf_urls = set(re.findall(r'https://alalbaani\\.com/uploads/books/[^" ]+?\\.pdf', html))
+              starts = list(re.finditer(r'\\{id:"official-\\d+"', html))
+              excluded_names = ("أبي الحسن المأربي", "مشهور حسن سليمان", "علي بن حسن الحلبي")
+              excluded_in_book_records = 0
+              for i, match in enumerate(starts):
+                  end = starts[i + 1].start() if i + 1 < len(starts) else min(len(html), match.start() + 30000)
+                  record = html[match.start():end]
+                  if any(name in record for name in excluded_names):
+                      excluded_in_book_records += 1
+              audio_ids = set(re.findall(r"official-m-\\d+", html))
+              audio_files = set(re.findall(r"audio_[A-Za-z0-9_-]+\\.m4a", html))
 
               checks = {
-                  "books": len(books) == 60,
+                  "local_text_books": len(local_text_books) == 60,
+                  "official_book_catalog": len(set(catalog_ids)) == 89,
+                  "official_pdf_urls": len(pdf_urls) == 121,
+                  "excluded_editor_names_in_book_records": excluded_in_book_records == 0,
                   "audio_ids": len(audio_ids) >= 5700,
                   "audio_filenames": len(audio_files) >= 5700,
                   "audio_source": "https://alalbaani.com/uploads/audio/content/" in html,
