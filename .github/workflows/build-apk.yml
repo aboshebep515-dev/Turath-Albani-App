@@ -95,6 +95,28 @@ jobs:
           print("Repair source checks passed: 60 books, 8 articles/replies, native audio, and six search actions.")
           PY
 
+      - name: Inspect embedded book reader integration
+        working-directory: project_src
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for name in ["src/components/TtsBookReaderView.tsx", "src/components/HadithGradesView.tsx", "android/app/src/main/java/com/albani/heritage/MainActivity.kt"]:
+              p=Path(name)
+              print("\\n===== INSPECT", name, "exists=", p.exists(), "=====", flush=True)
+              if not p.exists():
+                  continue
+              lines=p.read_text(encoding="utf-8").splitlines()
+              patterns=re.compile(r"fetch\\(|books_data|loadBook|localBook|onClick|placeholder|WebView|allowFileAccess|javascriptEnabled|setAllowFileAccess|shouldInterceptRequest", re.I)
+              hits=[i for i,line in enumerate(lines) if patterns.search(line)]
+              shown=set()
+              for i in hits:
+                  for j in range(max(0,i-2),min(len(lines),i+4)):
+                      if j not in shown:
+                          print(f"{j+1}: {lines[j][:700]}", flush=True)
+                          shown.add(j)
+          PY
+
       - name: Build app files and books
         working-directory: project_src
         run: |
