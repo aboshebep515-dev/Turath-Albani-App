@@ -37,6 +37,23 @@ jobs:
         with:
           packages: 'platform-tools'
 
+      - name: Inspect extracted source
+        working-directory: project_src
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import collections
+          script = Path("scripts/build_zips.py")
+          print("===== BUILD SCRIPT START =====")
+          print(script.read_text(encoding="utf-8"))
+          print("===== SOURCE INVENTORY =====")
+          counts = collections.Counter(p.suffix.lower() for p in Path(".").rglob("*") if p.is_file())
+          for suffix, count in sorted(counts.items()):
+              if suffix in {".pdf", ".mp3", ".m4a", ".ogg", ".wav", ".jpg", ".jpeg", ".png", ".webp", ".json"}:
+                  print(suffix, count)
+          print("===== SOURCE INVENTORY END =====")
+          PY
+
       - name: Build app files and books
         working-directory: project_src
         run: |
