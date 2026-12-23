@@ -1,0 +1,44 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Combine split zip if present
+        run: |
+          ls -la
+          if ls *part1* *part2* 1>/dev/null 2>&1; then
+            cat *part1* *part2* > combined.zip
+            unzip -o combined.zip -d project_src
+          fi
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build APK (Gradle if present)
+        run: |
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          elif [ -f project_src/gradlew ]; then
+            cd project_src
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            echo "No gradlew found - check project structure"
+            exit 1
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: "**/*.apk"
