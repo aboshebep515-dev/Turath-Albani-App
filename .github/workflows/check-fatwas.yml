@@ -1,0 +1,59 @@
+name: Validate Turath Albani fatwas
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  validate-fatwas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Combine and extract application source
+        run: |
+          set -euo pipefail
+          cat *part1* *part2* > /tmp/combined.zip
+          mkdir -p project_src
+          unzip -q -o /tmp/combined.zip -d project_src
+
+      - name: Apply existing source repairs
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_project.py project_src
+          python3 - <<'PY'
+          import base64
+          import lzma
+          from pathlib import Path
+
+          payloads = {
+              "repair-project.payload.b64": "/tmp/repair_project.py",
+              "repair-extra.payload.b64": "/tmp/repair_project_extra.py",
+              "repair-native-audio.payload.b64": "/tmp/repair_native_audio.py",
+          }
+          for source, destination in payloads.items():
+              encoded = (Path("scripts") / source).read_text(encoding="ascii").strip()
+              Path(destination).write_bytes(lzma.decompress(base64.b64decode(encoded)))
+          PY
+          python3 -m py_compile /tmp/repair_project.py /tmp/repair_project_extra.py /tmp/repair_native_audio.py
+          python3 /tmp/repair_project.py project_src
+          python3 /tmp/repair_project_extra.py project_src
+          python3 /tmp/repair_native_audio.py project_src
+          python3 scripts/repair-fatwas.py project_src
+
+      - name: Build web application only (no Android APK)
+        working-directory: project_src
+        run: |
+          set -euo pipefail
+          npm install
+          npm run build
