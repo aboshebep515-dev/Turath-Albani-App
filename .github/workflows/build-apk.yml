@@ -35,7 +35,7 @@ jobs:
 
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools'
+          packages: 'platform-tools;build-tools;34.0.0'
 
       - name: Apply online five-image gallery generation
         run: python3 scripts/patch_project.py project_src
@@ -171,7 +171,9 @@ jobs:
       - name: Verify final APK contents
         working-directory: project_src
         run: |
-          apksigner verify --verbose --print-certs android/app/build/outputs/apk/debug/*.apk
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs android/app/build/outputs/apk/debug/*.apk
           python3 - <<'PY'
           from pathlib import Path
           import json
