@@ -68,9 +68,9 @@ jobs:
           source = p.read_text(encoding="utf-8")
 
           old_topics = """  const topics = [
-              'all',
-              ...Array.from(new Set(fatwas.map((f) => f.topic).filter(Boolean))),
-            ];"""
+            'all',
+            ...Array.from(new Set(fatwas.map((f) => f.topic).filter(Boolean))),
+          ];"""
           new_topics = """  // Stable topic buttons: never hide a section because stored records use a spelling variant.
             const topics = [
               'all',
@@ -87,15 +87,15 @@ jobs:
           source = source.replace(old_topics, new_topics, 1)
 
           old_filter = """  const filteredFatwas = fatwas.filter((f) => {
-              const normTopic = (value: string) => stripArabicDiacritics(value || '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ـ/g, '').replace(/\\s+/g, ' ').trim().toLowerCase();
-              if (activeTopic !== 'all' && normTopic(f.topic) !== normTopic(activeTopic)) return false;
-              if (!appliedSearchQuery.trim()) return true;
-              const cleanQ = normTopic(appliedSearchQuery);
-              const cleanTitle = normTopic(f.title);
-              const cleanQuestion = normTopic(f.question);
-              const cleanAns = normTopic(f.answer);
-              return cleanTitle.includes(cleanQ) || cleanQuestion.includes(cleanQ) || cleanAns.includes(cleanQ);
-            });"""
+            const normTopic = (value: string) => stripArabicDiacritics(value || '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ـ/g, '').replace(/\\s+/g, ' ').trim().toLowerCase();
+            if (activeTopic !== 'all' && normTopic(f.topic) !== normTopic(activeTopic)) return false;
+            if (!appliedSearchQuery.trim()) return true;
+            const cleanQ = normTopic(appliedSearchQuery);
+            const cleanTitle = normTopic(f.title);
+            const cleanQuestion = normTopic(f.question);
+            const cleanAns = normTopic(f.answer);
+            return cleanTitle.includes(cleanQ) || cleanQuestion.includes(cleanQ) || cleanAns.includes(cleanQ);
+          });"""
           new_filter = """  const normalizeArabic = (value: unknown) =>
               stripArabicDiacritics(String(value ?? ''))
                 .normalize('NFKC')
@@ -157,7 +157,7 @@ jobs:
           source = source.replace(old_search_button, new_search_button, 1)
 
           old_list = """      <div className="space-y-4">
-                {filteredFatwas.map((f) => {"""
+        {filteredFatwas.map((f) => {"""
           new_list = """      <div className="mb-3 text-xs text-emerald-200/80" aria-live="polite">
                 عدد الفتاوى المطابقة: {filteredFatwas.length}
               </div>
