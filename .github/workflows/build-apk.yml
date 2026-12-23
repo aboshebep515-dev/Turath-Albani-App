@@ -1,59 +1,35 @@
-name: Build Turath Albani APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Combine and extract source ZIP
-        run: |
-          set -e
-          cat *part1* *part2* > /tmp/combined.zip
-          mkdir -p project_src
-          unzip -q -o /tmp/combined.zip -d project_src
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-
-      - name: Build app files and books
+      - name: Fix Android WebView startup order
         working-directory: project_src
         run: |
-          set -e
-          npm install
-          python3 scripts/build_zips.py --android-assets-only
-          test -s android/app/src/main/assets/public/index.html
-          test "$(ls android/app/src/main/assets/public/books_data/book-*.json | wc -l)" -eq 60
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
 
-      - name: Build APK
-        working-directory: project_src/android
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          p = Path("android/app/src/main/assets/public/index.html")
+          html = p.read_text(encoding="utf-8")
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Turath-Albani-APK
-          path: project_src/android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          start = html.find("<script defer>")
+          if start < 0:
+              raise SystemExit("App bundle script not found")
+
+          end = html.find("</script>", start)
+          if end < 0:
+              raise SystemExit("Closing script tag not found")
+
+          end += len("</script>")
+          bundle = html[start:end]
+          html = html[:start] + html[end:]
+
+          body_end = html.rfind("</body>")
+          root_start = html.find('<div id="root">')
+          root_end = html.find("</div>", root_start)
+
+          if root_start < 0 or root_end < 0 or body_end < root_end:
+              raise SystemExit("React root not found")
+
+          bundle = bundle.replace("<script defer>", "<script>", 1)
+          html = html[:body_end] + "\n    " + bundle + "\n  " + html[body_end:]
+
+          p.write_text(html, encoding="utf-8")
+          print("WebView startup order fixed")
+          PY
