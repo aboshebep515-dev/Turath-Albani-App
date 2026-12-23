@@ -20,6 +20,16 @@ jobs:
           mkdir -p project_src
           unzip -q -o /tmp/combined.zip -d project_src
 
+      - name: Create temporary source snapshot for repair audit
+        run: |
+          set -euo pipefail
+          tar -czf /tmp/turath-source-audit.tar.gz -C project_src .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Turath-Source-Audit
+          path: /tmp/turath-source-audit.tar.gz
+          retention-days: 1
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
