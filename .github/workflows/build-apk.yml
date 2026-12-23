@@ -92,17 +92,19 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
-          candidates = [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]
-          p = next((x for x in candidates if x.exists()), None)
-          if p is None:
-              raise SystemExit("Android app Gradle file not found")
-          s = p.read_text(encoding="utf-8")
-          s, removed = re.subn(r"(?m)^\\s*applicationIdSuffix\\s*(?:=\\s*)?[\\\"']\\.debug[\\\"']\\s*\\n", "", s)
-          s = re.sub(r"(?m)^(\\s*applicationId\\s*(?:=\\s*)?[\\\"'])com\\.albani\\.heritage\\.debug([\\\"'])", r"\\1com.albani.heritage\\2", s)
-          if "com.albani.heritage" not in s:
-              raise SystemExit("Expected application ID was not found")
-          p.write_text(s, encoding="utf-8")
-          print(f"Normalized application ID in {p}; removed debug suffix lines: {removed}")
+          files = list(Path("android").rglob("*.gradle")) + list(Path("android").rglob("*.gradle.kts"))
+          changed = []
+          for p in files:
+              s = p.read_text(encoding="utf-8")
+              original = s
+              s = re.sub(r'(?m)^\\s*applicationIdSuffix\\s*(?:=\\s*)?["\\']\\.debug["\\']\\s*$', '', s)
+              s = s.replace("com.albani.heritage.debug", "com.albani.heritage")
+              if s != original:
+                  p.write_text(s, encoding="utf-8")
+                  changed.append(str(p))
+          if not changed:
+              raise SystemExit("No Gradle application ID debug suffix was found to normalize")
+          print("Normalized Gradle files:", changed)
           PY
 
       - name: Build APK
