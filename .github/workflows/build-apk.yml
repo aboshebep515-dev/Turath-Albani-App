@@ -20,16 +20,6 @@ jobs:
           mkdir -p project_src
           unzip -q -o /tmp/combined.zip -d project_src
 
-      - name: Create temporary source snapshot for repair audit
-        run: |
-          set -euo pipefail
-          tar -czf /tmp/turath-source-audit.tar.gz -C project_src .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Turath-Source-Audit
-          path: /tmp/turath-source-audit.tar.gz
-          retention-days: 1
-
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -49,6 +39,58 @@ jobs:
 
       - name: Apply online five-image gallery generation
         run: python3 scripts/patch_project.py project_src
+      
+      - name: Apply audited application repairs
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import lzma
+          from pathlib import Path
+
+          payloads = {
+              "repair-project.payload.b64": "/tmp/repair_project.py",
+              "repair-extra.payload.b64": "/tmp/repair_project_extra.py",
+              "repair-native-audio.payload.b64": "/tmp/repair_native_audio.py",
+          }
+          for source, destination in payloads.items():
+              encoded = (Path("scripts") / source).read_text(encoding="ascii").strip()
+              Path(destination).write_bytes(lzma.decompress(base64.b64decode(encoded)))
+          PY
+          python3 -m py_compile /tmp/repair_project.py /tmp/repair_project_extra.py /tmp/repair_native_audio.py
+          python3 /tmp/repair_project.py project_src
+          python3 /tmp/repair_project_extra.py project_src
+          python3 /tmp/repair_native_audio.py project_src
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("project_src")
+          books = list((root / "public/books_data").glob("book-*.json"))
+          if len(books) != 60:
+              raise SystemExit(f"Expected 60 local text books, found {len(books)}")
+          index = (root / "src/data/localBooksIndex.ts").read_text(encoding="utf-8")
+          if index.count("bookId:") != 60:
+              raise SystemExit("Local book index does not contain exactly 60 books")
+          articles = (root / "src/data/initialData.ts").read_text(encoding="utf-8")
+          if "id: 'art-7'" not in articles or "id: 'art-8'" not in articles:
+              raise SystemExit("The two sourced irja replies were not added")
+          audio_js = (root / "src/services/audioStorage.ts").read_text(encoding="utf-8")
+          android = (root / "android/app/src/main/java/com/albani/heritage/MainActivity.kt").read_text(encoding="utf-8")
+          if "startAudioDownload" not in audio_js or "nativeAudioWebResponse" not in android:
+              raise SystemExit("Native resumable audio downloader is incomplete")
+          if "pauseAudioDownload" not in android or "getPartialAudioIds" not in android:
+              raise SystemExit("Native audio pause/resume persistence is incomplete")
+          for relative in [
+              "src/components/BooksView.tsx",
+              "src/components/AudioSeriesView.tsx",
+              "src/components/ImageGalleryView.tsx",
+              "src/components/HadithGradesView.tsx",
+              "src/components/FatwasView.tsx",
+              "src/components/TtsBookReaderView.tsx",
+          ]:
+              if "بحث</button>" not in (root / relative).read_text(encoding="utf-8"):
+                  raise SystemExit(f"Search action missing from {relative}")
+          print("Repair source checks passed: 60 books, 8 articles/replies, native audio, and six search actions.")
+          PY
 
       - name: Build app files and books
         working-directory: project_src
@@ -180,6 +222,13 @@ jobs:
                   "gallery_generated_image_storage": "generatedImageData" in html,
                   "gallery_notification_message": "في انتظارك خمس صور جديدة في مكتبة الصور" in html,
                   "gallery_native_notification": native_gallery_notification,
+                  "native_resumable_audio_download": any(b"startAudioDownload" in apk.read(n) and b"pauseAudioDownload" in apk.read(n) and b"nativeAudioWebResponse" in apk.read(n) for n in dex_names),
+                  "native_audio_range_playback": any(b"Partial Content" in apk.read(n) and b"getAudioDownloadUrl" in apk.read(n) for n in dex_names),
+                  "audio_pause_cancel_controls": "إيقاف مؤقت" in html and "إلغاء" in html and "استئناف" in html,
+                  "book_download_controls": "تجهيز الكتب النصية" in html and "استئناف التنزيل" in html,
+                  "eight_articles_and_replies": "art-8" in html and "رد الإمام الألباني على اتهامه بالإرجاء" in html and "رد الألباني على تضعيف حديث حذيفة" in html,
+                  "gallery_redesign_footer": "صفحة تراث الألباني على فيسبوك" in html,
+                  "reader_back_action": "رجوع" in html,
                   "gallery_logo": prefix + "assets/gallery-watermark-logo.jpg" in names,
                   "reader": "القارئ" in html,
                   "pdf_reader_uses_direct_file": "/uploads/books/" in html and "viewerUrl" not in html,
