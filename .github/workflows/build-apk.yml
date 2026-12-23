@@ -107,7 +107,7 @@ jobs:
               if not p.exists():
                   continue
               lines=p.read_text(encoding="utf-8").splitlines()
-              patterns=re.compile(r"fetch\\(|books_data|loadBook|localBook|onClick|placeholder|WebView|allowFileAccess|javascriptEnabled|setAllowFileAccess|shouldInterceptRequest", re.I)
+              patterns=re.compile(r"fetch\(|books_data|loadBook|localBook|onClick|placeholder|WebView|allowFileAccess|javascriptEnabled|setAllowFileAccess|shouldInterceptRequest", re.I)
               hits=[i for i,line in enumerate(lines) if patterns.search(line)]
               shown=set()
               for i in hits:
