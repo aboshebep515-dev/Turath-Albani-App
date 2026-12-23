@@ -68,19 +68,17 @@ jobs:
           from pathlib import Path
           import re
           root = Path("project_src/src")
-          print("===== FATWA DATA SOURCE DIAGNOSTIC =====", flush=True)
+          view = root / "components/FatwasView.tsx"
+          print("===== FULL FATWAS VIEW =====", flush=True)
+          print(view.read_text(encoding="utf-8"), flush=True)
+          print("===== FATWA DATA RECORDS =====", flush=True)
           for p in root.rglob("*"):
               if not p.is_file() or p.suffix not in {".ts", ".tsx", ".js", ".jsx", ".json"}:
                   continue
-              try:
-                  data = p.read_text(encoding="utf-8")
-              except Exception:
-                  continue
-              if re.search(r"getFatwas|fatwas\\s*[:=]|Fatwa\\[\\]", data, re.I):
-                  print(f"\\n--- {p} ---", flush=True)
-                  for m in list(re.finditer(r"getFatwas|fatwas\\s*[:=]|Fatwa\\[\\]", data, re.I))[:8]:
-                      print(data[max(0,m.start()-350):min(len(data),m.end()+1800)].replace("\\n"," ")[:2200], flush=True)
-          print("===== END FATWA DATA SOURCE DIAGNOSTIC =====", flush=True)
+              data = p.read_text(encoding="utf-8", errors="ignore")
+              if "INITIAL_FATWAS" in data:
+                  print("---", p, "---", flush=True)
+                  print(data, flush=True)
           PY
           python3 - <<'PY'
           from pathlib import Path
