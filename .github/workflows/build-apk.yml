@@ -20,6 +20,15 @@ jobs:
           mkdir -p project_src
           unzip -q -o /tmp/combined.zip -d project_src
 
+      - name: Inspect FatwasView source for repair
+        working-directory: project_src
+        run: |
+          set -euo pipefail
+          echo '===== FATWAS VIEW SOURCE BEGIN ====='
+          find src -type f -iname '*fatwa*' -print
+          sed -n '1,500p' src/components/FatwasView.tsx
+          echo '===== FATWAS VIEW SOURCE END ====='
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
