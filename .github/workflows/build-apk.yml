@@ -172,6 +172,8 @@ jobs:
                   "gallery_native_notification": native_gallery_notification,
                   "gallery_logo": prefix + "assets/gallery-watermark-logo.jpg" in names,
                   "reader": "القارئ" in html,
+                  "pdf_reader_uses_direct_file": "activeVolume.pdfUrl" in html,
+                  "no_website_pdf_viewer": "/pdf-viewer" not in html and "viewerUrl" not in html and "officialPageUrl" not in html,
               }
               for key, value in checks.items():
                   print(f"{key}: {'PASS' if value else 'FAIL'}")
