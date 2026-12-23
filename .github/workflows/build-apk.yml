@@ -122,13 +122,13 @@ jobs:
           html = html.replace(banner, "children:[]")
 
           # Clear platform branding from book catalog records only; documentation pages remain untouched.
-          starts = list(re.finditer(r'\\{id:"official-\\d+"', html))
+          starts = list(re.finditer(r'\{id:"official-\d+"', html))
           if len(starts) != 89:
               raise SystemExit(f"Expected 89 official book records, found {len(starts)}")
           for i, match in enumerate(starts):
               end = starts[i + 1].start() if i + 1 < len(starts) else len(html)
               record = html[match.start():end]
-              record = re.sub(r'(publisher|officialPublisherVerified):"[^"]*المنصة العلمية[^"]*"', r'\\1:""', record)
+              record = re.sub(r'(publisher|officialPublisherVerified):"[^"]*المنصة العلمية[^"]*"', r'\1:""', record)
               html = html[:match.start()] + record + html[end:]
 
           if "نسخة PDF معتمدة" in html:
