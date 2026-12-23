@@ -105,7 +105,7 @@ jobs:
                       break
               else:
                   raise SystemExit("Gradle defaultConfig block not found")
-          p.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          p.write_text("\n".join(lines) + "\n", encoding="utf-8")
           print("Application ID normalized in", p)
           PY
 
