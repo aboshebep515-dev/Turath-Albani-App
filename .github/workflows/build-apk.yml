@@ -464,7 +464,7 @@ jobs:
                   "eight_articles_and_replies": "art-8" in html and "رد الإمام الألباني على اتهامه بالإرجاء" in html and "رد الألباني على تضعيف حديث حذيفة" in html,
                   "gallery_redesign_footer": "صفحة تراث الألباني على فيسبوك" in html,
                   "reader_back_action": "رجوع" in html and "window.history.back()" in html,
-                  "misleading_offline_books_claim_removed": not re.search(r"هذه.{0,30}60.{0,80}(?:كتاب|كتب).{0,70}(?:مخزن|مخزنة|مخزنه).{0,60}(?:محلي|بدون|إنترنت|انترنت)", html, re.I),
+                  "misleading_offline_books_claim_removed": not re.search(r"(?s)[^.!؟\\n]{0,100}(?:60|٦٠|۶۰)[^.!؟\\n]{0,100}(?:كتاب|كتب)[^.!؟\\n]{0,120}(?:مخزن|مخزنة|مخزنه|محلي|محلية|بدون\\s*نت|بدون\\s*إنترنت|بدون\\s*انترنت)[^.!؟\\n]{0,100}[.!؟]?", html, re.I),
                   "gallery_logo": prefix + "assets/gallery-watermark-logo.jpg" in names,
                   "reader": "القارئ" in html,
                   "pdf_reader_uses_direct_file": "/uploads/books/" in html and "viewerUrl" not in html,
