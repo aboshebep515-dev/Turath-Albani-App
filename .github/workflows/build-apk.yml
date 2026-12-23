@@ -209,6 +209,46 @@ jobs:
           ./gradlew --no-daemon assembleDebug
 
 
+      - name: Repair individual audio controls and preserve cancelled partial downloads
+        working-directory: project_src
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/assets/public/index.html")
+          html = p.read_text(encoding="utf-8")
+
+          old_cancel = "Co=k=>va(null,null,function*(){const aa=ra.current[k];if(aa)try{aa.abort()}catch(Oa){}delete ra.current[k],delete ba.current[k],yield Ti.deletePartialRecord(k),V(Oa=>{const $a=q({},Oa);return delete $a[k],$a}),Y(Oa=>{const $a=q({},Oa);return delete $a[k],$a});const ga=yield Ti.loadStorageSummary();sa(ga),l(\"تم إلغاء الجزء غير المكتمل؛ التسجيلات التي اكتمل حفظها لم تُحذف.\")})"
+          new_cancel = "Co=k=>Po(k)"
+          if html.count(old_cancel) != 1:
+              raise SystemExit(f"Expected one individual audio cancel handler, found {html.count(old_cancel)}")
+          html = html.replace(old_cancel, new_cancel, 1)
+
+          old_favorite = "i.jsx(\"button\",{onClick:()=>bi(k),className:`p-2 rounded-xl border transition-all cursor-pointer ${S.has(k.id)?\"bg-amber-500/20 text-amber-300 border-amber-400/50 gold-glow\":\"bg-[#06120B] text-slate-400 border-amber-500/20 hover:text-amber-300 hover:bg-amber-500/10\"}`,title:S.has(k.id)?\"إزالة من المفضلة\":\"حفظ في المفضلة\",children:i.jsx(ns,{className:`w-4 h-4 ${S.has(k.id)?\"fill-current text-amber-400\":\"\"}`})})"
+          new_favorite = "i.jsx(\"button\",{onClick:()=>bi(k),className:`px-2 py-1.5 rounded-xl border transition-all cursor-pointer flex items-center gap-1 ${S.has(k.id)?\"bg-amber-500/20 text-amber-300 border-amber-400/50 gold-glow\":\"bg-[#06120B] text-slate-400 border-amber-500/20 hover:text-amber-300 hover:bg-amber-500/10\"}`,title:S.has(k.id)?\"حذف من المفضلة\":\"إضافة للمفضلة\",children:i.jsxs(\"span\",{className:\"flex items-center gap-1\",children:[i.jsx(ns,{className:`w-4 h-4 ${S.has(k.id)?\"fill-current text-amber-400\":\"\"}`}),i.jsx(\"span\",{className:\"text-[10px] font-bold whitespace-nowrap\",children:S.has(k.id)?\"حذف من المفضلة\":\"إضافة للمفضلة\"})]})})"
+          if html.count(old_favorite) != 1:
+              raise SystemExit(f"Expected one audio-row favorite control, found {html.count(old_favorite)}")
+          html = html.replace(old_favorite, new_favorite, 1)
+
+          required = [
+              "Co=k=>Po(k)",
+              "إضافة للمفضلة",
+              "حذف من المفضلة",
+              "تحميل وحفظ أوفلاين",
+              "تحميل السلسلة الحالية أوفلاين",
+              "تحميل جميع السلاسل (100%)",
+              "إيقاف مؤقت",
+              "استئناف التنزيل",
+          ]
+          missing = [item for item in required if item not in html]
+          if missing:
+              raise SystemExit("Audio UI verification failed: " + ", ".join(missing))
+
+          p.write_text(html, encoding="utf-8")
+          print("Individual audio controls repaired; cancelling preserves partial download data.")
+          PY
+
       - name: Verify final APK contents
         working-directory: project_src
         run: |
@@ -269,6 +309,11 @@ jobs:
                   "native_resumable_audio_download": any(b"startAudioDownload" in apk.read(n) and b"pauseAudioDownload" in apk.read(n) and b"nativeAudioWebResponse" in apk.read(n) for n in dex_names),
                   "native_audio_range_playback": any(b"Partial Content" in apk.read(n) and b"getAudioDownloadUrl" in apk.read(n) for n in dex_names),
                   "audio_pause_cancel_controls": "إيقاف مؤقت" in html and "إلغاء" in html and "استئناف" in html,
+                  "individual_audio_cancel_preserves_partial": "Co=k=>Po(k)" in html,
+                  "audio_favorite_explicit_actions": "حذف من المفضلة" in html and "إضافة للمفضلة" in html,
+                  "single_tape_download_button": "تحميل وحفظ أوفلاين" in html,
+                  "bulk_series_download": "تحميل جميع السلاسل (100%)" in html and "تحميل السلسلة الحالية أوفلاين" in html,
+                  "bulk_pause_resume_controls": "إيقاف مؤقت" in html and "استئناف التنزيل" in html,
                   "book_download_controls": "تجهيز الكتب النصية" in html and "استئناف التنزيل" in html,
                   "eight_articles_and_replies": "art-8" in html and "رد الإمام الألباني على اتهامه بالإرجاء" in html and "رد الألباني على تضعيف حديث حذيفة" in html,
                   "gallery_redesign_footer": "صفحة تراث الألباني على فيسبوك" in html,
