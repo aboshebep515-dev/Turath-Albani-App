@@ -92,7 +92,7 @@ jobs:
           ]:
               if "بحث</button>" not in (root / relative).read_text(encoding="utf-8"):
                   raise SystemExit(f"Search action missing from {relative}")
-          print("Repair source checks passed: 60 books, 8 articles/replies, native audio, and six search actions.")
+          print("Repair source checks passed: 60 local text books, 8 articles/replies, native audio, and six search actions; the 89-book PDF catalog is verified in the final APK check.")
           PY
 
       - name: Inspect embedded book reader integration
@@ -201,6 +201,71 @@ jobs:
 
           p.write_text(html, encoding="utf-8")
           print(f"Restored {len(original_numbers)} original tape numbers without changing episode IDs or audio URLs.")
+          PY
+
+      - name: Restore original Fatawa Jeddah part-two lesson and tape numbers
+        working-directory: project_src
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android/app/src/main/assets/public/index.html")
+          html = p.read_text(encoding="utf-8")
+
+          # The source contains 13 numbered lessons followed by 23 tape recordings.
+          # Preserve official gaps and part labels; do not renumber the 36 records 1..36.
+          original_numbers = {
+              "official-m-519": 1, "official-m-520": 2,
+              "official-m-521": 3, "official-m-522": 4,
+              "official-m-523": 5, "official-m-524": 6,
+              "official-m-525": 8, "official-m-526": 9,
+              "official-m-527": 10, "official-m-528": 11,
+              "official-m-529": 12, "official-m-530": 13,
+              "official-m-531": 14,
+              "official-m-532": 16, "official-m-533": 16,
+              "official-m-534": 17, "official-m-535": 18,
+              "official-m-536": 19, "official-m-537": 19,
+              "official-m-538": 20, "official-m-539": 20,
+              "official-m-540": 21, "official-m-541": 22,
+              "official-m-542": 23, "official-m-543": 24,
+              "official-m-544": 25, "official-m-545": 26,
+              "official-m-546": 26, "official-m-547": 27,
+              "official-m-548": 29, "official-m-549": 29,
+              "official-m-550": 30, "official-m-551": 31,
+              "official-m-552": 32, "official-m-553": 33,
+              "official-m-554": 34,
+          }
+
+          for episode_id, number in original_numbers.items():
+              pattern = re.compile(
+                  r'(\\[\\s*2\\s*,\\s*)\\d+(\\s*,\\s*")'
+                  + re.escape(episode_id) + r'(")'
+              )
+              html, count = pattern.subn(
+                  lambda m: m.group(1) + str(number) + m.group(2) + episode_id + m.group(3),
+                  html,
+              )
+              if count != 1:
+                  raise SystemExit(f"{episode_id}: expected one source record, found {count}")
+
+          description_old = "الأرشيف الرسمي المستقل لقسم «فتاوى جدة» (lesson/12) في موقع المنصه العلمية الرسميه للشيخ محمد ناصر الدين الالباني."
+          description_new = "يضم 13 درسًا و23 تسجيلًا من أشرطة فتاوى جدة (القسم الثاني)، مع حفظ رقم الدرس أو الشريط الوارد في العنوان وعدم إعادة ترقيم المواد تسلسليًا."
+          if html.count(description_old) != 1:
+              raise SystemExit("Fatawa Jeddah part-two description anchor was not unique")
+          html = html.replace(description_old, description_new, 1)
+
+          for episode_id, number in original_numbers.items():
+              check = re.compile(
+                  r'\\[\\s*2\\s*,\\s*' + str(number)
+                  + r'\\s*,\\s*"' + re.escape(episode_id) + r'"'
+              )
+              if len(check.findall(html)) != 1:
+                  raise SystemExit(f"Number verification failed: {episode_id} -> {number}")
+
+          p.write_text(html, encoding="utf-8")
+          print(f"Restored official lesson/tape numbers for {len(original_numbers)} Fatawa Jeddah part-two records.")
           PY
 
       - name: Remove platform attribution from book cards only
