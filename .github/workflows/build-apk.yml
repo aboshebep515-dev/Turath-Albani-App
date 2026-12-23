@@ -120,6 +120,26 @@ jobs:
                           shown.add(j)
           PY
 
+      - name: Inspect TTS reader navigation caller
+        working-directory: project_src
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in Path("src").rglob("*"):
+              if not p.is_file() or p.suffix not in {".tsx", ".ts", ".jsx", ".js"}:
+                  continue
+              lines = p.read_text(encoding="utf-8", errors="ignore").splitlines()
+              hits = [i for i, line in enumerate(lines) if "TtsBookReaderView" in line or "onBack=" in line]
+              if hits:
+                  print(f"\\n===== {p} =====", flush=True)
+                  shown = set()
+                  for i in hits:
+                      for j in range(max(0, i-3), min(len(lines), i+5)):
+                          if j not in shown:
+                              print(f"{j+1}: {lines[j][:500]}", flush=True)
+                              shown.add(j)
+          PY
+
       - name: Build app files and books
         working-directory: project_src
         run: |
