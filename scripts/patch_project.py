@@ -331,8 +331,8 @@ replace_once(
 )
 replace_once(
     "src/components/OfficialPdfReader.tsx",
-    """  const iframeSrc = `\${activeVolume.viewerUrl}\${reloadNonce > 0 ? `&r=\${reloadNonce}` : ''}`;""",
-    """  const iframeSrc = `\${activeVolume.pdfUrl}\${reloadNonce > 0 ? `?r=\${reloadNonce}` : ''}`;"""
+    """  const iframeSrc = `${activeVolume.viewerUrl}${reloadNonce > 0 ? `&r=${reloadNonce}` : ''}`;""",
+    """  const iframeSrc = `${activeVolume.pdfUrl}${reloadNonce > 0 ? `?r=${reloadNonce}` : ''}`;"""
 )
 replace_once(
     "src/components/OfficialPdfReader.tsx",
