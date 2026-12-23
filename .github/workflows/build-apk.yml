@@ -64,9 +64,24 @@ jobs:
           python3 /tmp/repair_project.py project_src
           python3 /tmp/repair_project_extra.py project_src
           python3 /tmp/repair_native_audio.py project_src
-          echo '===== FINAL FATWAS SOURCE AFTER REPAIR ====='
-          sed -n '1,240p' project_src/src/components/FatwasView.tsx
-          echo '===== END FINAL FATWAS SOURCE ====='
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("project_src/src")
+          print("===== FATWA DATA SOURCE DIAGNOSTIC =====", flush=True)
+          for p in root.rglob("*"):
+              if not p.is_file() or p.suffix not in {".ts", ".tsx", ".js", ".jsx", ".json"}:
+                  continue
+              try:
+                  data = p.read_text(encoding="utf-8")
+              except Exception:
+                  continue
+              if re.search(r"getFatwas|fatwas\\s*[:=]|Fatwa\\[\\]", data, re.I):
+                  print(f"\\n--- {p} ---", flush=True)
+                  for m in list(re.finditer(r"getFatwas|fatwas\\s*[:=]|Fatwa\\[\\]", data, re.I))[:8]:
+                      print(data[max(0,m.start()-350):min(len(data),m.end()+1800)].replace("\\n"," ")[:2200], flush=True)
+          print("===== END FATWA DATA SOURCE DIAGNOSTIC =====", flush=True)
+          PY
           python3 - <<'PY'
           from pathlib import Path
           root = Path("project_src")
