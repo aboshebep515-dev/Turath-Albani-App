@@ -348,3 +348,9 @@ for rel in ["package.json", "android/app/build.gradle", "android/app/build.gradl
     if candidate.exists():
         print("\\n--- " + rel + " ---")
         print(candidate.read_text(encoding="utf-8")[:16000])
+
+# INSPECT PDF FETCH AND CACHE
+cache_path = root / "src/services/bookPageCache.ts"
+cache_lines = cache_path.read_text(encoding="utf-8").splitlines()
+print("\\n--- BOOK PAGE CACHE FETCH SECTION ---")
+print("\\n".join(f"{i+1}: {line}" for i, line in enumerate(cache_lines[390:500], start=390)))
