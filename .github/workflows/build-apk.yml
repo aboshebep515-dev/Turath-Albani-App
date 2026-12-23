@@ -104,6 +104,44 @@ jobs:
           test -s android/app/src/main/assets/public/index.html
           test "$(ls android/app/src/main/assets/public/books_data/book-*.json | wc -l)" -eq 60
 
+      - name: Remove platform attribution from book cards only
+        working-directory: project_src
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android/app/src/main/assets/public/index.html")
+          html = p.read_text(encoding="utf-8")
+
+          # Remove the source/publisher banner from every book card.
+          banner = 'children:["نسخة PDF معتمدة •"," ",i.jsx("strong",{className:"text-amber-200",children:l.publisher||"الطبعة المعتمدة"})]'
+          if banner not in html:
+              raise SystemExit("Book-card PDF attribution banner was not found; refusing an unverified build")
+          html = html.replace(banner, "children:[]")
+
+          # Clear platform branding from book catalog records only; documentation pages remain untouched.
+          starts = list(re.finditer(r'\\{id:"official-\\d+"', html))
+          if len(starts) != 89:
+              raise SystemExit(f"Expected 89 official book records, found {len(starts)}")
+          for i, match in enumerate(starts):
+              end = starts[i + 1].start() if i + 1 < len(starts) else len(html)
+              record = html[match.start():end]
+              record = re.sub(r'(publisher|officialPublisherVerified):"[^"]*المنصة العلمية[^"]*"', r'\\1:""', record)
+              html = html[:match.start()] + record + html[end:]
+
+          if "نسخة PDF معتمدة" in html:
+              raise SystemExit("Book-card attribution label still exists")
+          if re.search(r'publisher:"[^"]*المنصة العلمية', html) or re.search(r'officialPublisherVerified:"[^"]*المنصة العلمية', html):
+              raise SystemExit("Platform name remains in an official book record")
+          if "المنصة العلمية الرسمية للشيخ محمد ناصر الدين الألباني" not in html:
+              raise SystemExit("Documentation attribution was unexpectedly removed")
+
+          p.write_text(html, encoding="utf-8")
+          print("Book-card attribution removed; documentation attribution preserved.")
+          PY
+
       - name: Fix Android WebView startup order
         working-directory: project_src
         run: |
