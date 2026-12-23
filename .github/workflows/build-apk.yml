@@ -35,7 +35,10 @@ jobs:
 
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools;build-tools;34.0.0'
+          packages: 'platform-tools'
+
+      - name: Install Android build tools for signature verification
+        run: sdkmanager "build-tools;34.0.0"
 
       - name: Apply online five-image gallery generation
         run: python3 scripts/patch_project.py project_src
