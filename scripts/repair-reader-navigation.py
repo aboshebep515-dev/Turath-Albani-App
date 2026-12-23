@@ -8,18 +8,55 @@ src = root / "src"
 if not src.exists():
     raise SystemExit("Application source directory not found")
 
-# Remove only the misleading sentence wherever it is rendered in the reader UI.
-claim = re.compile(r"هذه.{0,30}60.{0,80}(?:كتاب|كتب).{0,70}(?:مخزن|مخزنة|مخزنه).{0,60}(?:محلي|بدون|إنترنت|انترنت)", re.I)
+# The claim may use Arabic-Indic digits, alternate spellings, or be outside src.
+# Search text-bearing application files throughout the extracted project.
+digits = r"(?:60|٦٠|۶۰)"
+claim = re.compile(
+    rf"(?s)[^.!؟\n]{{0,100}}(?:{digits})[^.!؟\n]{{0,100}}"
+    r"(?:كتاب|كتب)[^.!؟\n]{0,120}"
+    r"(?:مخزن|مخزنة|مخزنه|محلي|محلية|بدون\s*نت|بدون\s*إنترنت|بدون\s*انترنت)"
+    r"[^.!؟\n]{0,100}[.!؟]?",
+    re.I,
+)
+text_suffixes = {
+    ".tsx", ".ts", ".jsx", ".js", ".html", ".htm", ".json", ".md",
+    ".txt", ".xml", ".css", ".scss"
+}
+skip_parts = {"node_modules", ".git", "dist", "build", ".gradle"}
 removed = 0
-for path in src.rglob("*"):
-    if path.is_file() and path.suffix in {".tsx", ".ts", ".jsx", ".js"}:
-        body = path.read_text(encoding="utf-8", errors="ignore")
-        body, count = claim.subn("", body)
-        if count:
-            path.write_text(body, encoding="utf-8")
-            removed += count
-if removed == 0:
-    raise SystemExit("Could not find the misleading 60-books offline sentence; refusing an unverified repair")
+scanned = 0
+for path in root.rglob("*"):
+    if not path.is_file() or path.suffix.lower() not in text_suffixes:
+        continue
+    if any(part in skip_parts for part in path.parts):
+        continue
+    try:
+        body = path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        continue
+    scanned += 1
+    updated, count = claim.subn("", body)
+    if count:
+        path.write_text(updated, encoding="utf-8")
+        removed += count
+
+# A build may contain the claim already removed by an earlier repair layer.
+# Do not fail merely because the exact claim was not found: verify its absence
+# across all text-bearing project files instead.
+remaining = []
+for path in root.rglob("*"):
+    if not path.is_file() or path.suffix.lower() not in text_suffixes:
+        continue
+    if any(part in skip_parts for part in path.parts):
+        continue
+    try:
+        body = path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        continue
+    if claim.search(body):
+        remaining.append(str(path.relative_to(root)))
+if remaining:
+    raise SystemExit("Misleading offline-books sentence remains: " + ", ".join(remaining))
 
 reader = src / "components/TtsBookReaderView.tsx"
 if not reader.exists():
@@ -29,26 +66,16 @@ source = reader.read_text(encoding="utf-8")
 # Always show a back button in the reader. Use the parent navigation callback
 # when supplied; browser history is only a fallback, never the home action.
 conditional = '{onBack && <button type="button" onClick={onBack}'
+action = 'onClick={() => { if (onBack) onBack(); else window.history.back(); }}'
 if conditional in source:
-    source = source.replace(
-        conditional,
-        '{<button type="button" onClick={() => { if (onBack) onBack(); else window.history.back(); }}'
-    )
-elif 'onClick={() => { if (onBack) onBack(); else window.history.back(); }}' not in source:
+    source = source.replace(conditional, '{<button type="button" ' + action)
+elif action not in source:
     raise SystemExit("Could not safely locate the reader's conditional back button")
-
-if 'onClick={() => { if (onBack) onBack(); else window.history.back(); }}' not in source:
-    raise SystemExit("Reader back callback missing after patch")
-if "رجوع" not in source:
-    raise SystemExit("Reader back button label is missing")
+if action not in source or "رجوع" not in source:
+    raise SystemExit("Reader back button action or label missing")
 reader.write_text(source, encoding="utf-8")
 
-remaining = []
-for path in src.rglob("*"):
-    if path.is_file() and path.suffix in {".tsx", ".ts", ".jsx", ".js"}:
-        if claim.search(path.read_text(encoding="utf-8", errors="ignore")):
-            remaining.append(str(path.relative_to(root)))
-if remaining:
-    raise SystemExit("Misleading offline-books sentence remains: " + ", ".join(remaining))
-
-print(f"Reader repair passed: removed {removed} misleading offline claim(s); visible back button always rendered.")
+print(
+    f"Reader repair passed: removed {removed} misleading claim(s); "
+    f"verified absence across {scanned} text files; visible back button always rendered."
+)
