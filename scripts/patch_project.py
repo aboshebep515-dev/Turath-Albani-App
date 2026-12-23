@@ -317,3 +317,22 @@ replace_once(
 )
 
 print("Applied automatic five-image gallery generation and notification patch.")
+
+
+# TEMPORARY PDF NAVIGATION DIAGNOSTICS
+for source_file in (root / "src").rglob("*"):
+    if source_file.is_file() and source_file.suffix.lower() in {".ts", ".tsx", ".js", ".jsx"}:
+        try:
+            source_text = source_file.read_text(encoding="utf-8")
+        except Exception:
+            continue
+        lines = source_text.splitlines()
+        hits = [i for i, line in enumerate(lines) if any(term in line.lower() for term in ("window.open", "location.href", "window.location", "target=\"_blank\"", ".pdf"))]
+        if hits:
+            print(f"\n--- PDF NAV SOURCE: {source_file.relative_to(root)} ---")
+            shown = set()
+            for i in hits:
+                for j in range(max(0, i-3), min(len(lines), i+4)):
+                    if j not in shown:
+                        print(f"{j+1}: {lines[j][:500]}")
+                        shown.add(j)
