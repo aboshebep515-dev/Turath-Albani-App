@@ -69,6 +69,31 @@ jobs:
                   if found:
                       print(p.as_posix(), "MATCHES:", ", ".join(found))
           print("===== APP FEATURE REFERENCES END =====")
+          def show_file(name):
+              p = Path(name)
+              if p.exists():
+                  print(f"===== FILE {name} =====")
+                  print(p.read_text(encoding="utf-8"))
+                  print(f"===== END FILE {name} =====")
+          for name in ("src/components/ImageGalleryView.tsx", "src/utils/galleryCardRenderer.ts", "src/services/notificationService.ts", "src/main.tsx", "package.json", "public/sw.js", "android/app/src/main/AndroidManifest.xml"):
+              show_file(name)
+          for name, terms in {
+              "src/App.tsx": ("navigator.onLine", "addEventListener('online'", 'addEventListener("online"', "Notification", "ImageGalleryView", "Network"),
+              "src/components/BooksView.tsx": ("INITIAL_BOOKS", "OfficialPdfReader", "officialPdfUrls", "officialPageUrl", "book-"),
+              "src/data/booksData.ts": ("INITIAL_BOOKS", "official-97", "officialPdfUrls"),
+              "src/data/initialData.ts": ("INITIAL_BOOKS", "official-97"),
+              "src/services/db.ts": ("INITIAL_BOOKS", "book-"),
+          }.items():
+              p = Path(name)
+              if p.exists():
+                  lines = p.read_text(encoding="utf-8").splitlines()
+                  print(f"===== MATCHED LINES {name} =====")
+                  for i, line in enumerate(lines):
+                      if any(term in line for term in terms):
+                          lo, hi = max(0, i-3), min(len(lines), i+5)
+                          print(f"--- lines {lo+1}-{hi} ---")
+                          print("\\n".join(f"{j+1}: {lines[j]}" for j in range(lo, hi)))
+                  print(f"===== END MATCHED LINES {name} =====")
           PY
 
       - name: Build app files and books
