@@ -105,6 +105,57 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
+
+      - name: Verify final APK contents
+        working-directory: project_src
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          import re
+          import zipfile
+
+          apk_dir = Path("android/app/build/outputs/apk/debug")
+          apks = list(apk_dir.glob("*.apk"))
+          if len(apks) != 1:
+              raise SystemExit(f"Expected exactly one APK, found {len(apks)}")
+
+          with zipfile.ZipFile(apks[0]) as apk:
+              names = set(apk.namelist())
+              prefix = "assets/public/"
+              index_name = prefix + "index.html"
+              quotes_name = prefix + "quotes_gallery/quotes.json"
+              if index_name not in names or quotes_name not in names:
+                  raise SystemExit("Required app or gallery data is missing from APK")
+
+              html = apk.read(index_name).decode("utf-8")
+              quotes = json.loads(apk.read(quotes_name).decode("utf-8"))
+              books = [n for n in names if re.fullmatch(prefix + r"books_data/book-\\d+\\.json", n)]
+              audio_ids = set(re.findall(r"official-m-\\d+", html))
+              audio_files = set(re.findall(r"audio_[A-Za-z0-9_-]+\\.m4a", html))
+
+              checks = {
+                  "books": len(books) == 60,
+                  "audio_ids": len(audio_ids) >= 5700,
+                  "audio_filenames": len(audio_files) >= 5700,
+                  "audio_source": "https://alalbaani.com/uploads/audio/content/" in html,
+                  "gallery_cards": isinstance(quotes, list) and len(quotes) == 1000,
+                  "gallery_feature": "مكتبة الصور والبطاقات" in html,
+                  "gallery_logo": prefix + "assets/gallery-watermark-logo.jpg" in names,
+                  "reader": "القارئ" in html,
+              }
+              for key, value in checks.items():
+                  print(f"{key}: {'PASS' if value else 'FAIL'}")
+              if not all(checks.values()):
+                  raise SystemExit("APK content verification failed")
+
+              root = html.find('<div id="root">')
+              script = html.find("<script>", root)
+              if root < 0 or script < 0:
+                  raise SystemExit("React root/script startup order check failed")
+              print(f"APK verified: {apks[0].stat().st_size} bytes")
+          PY
+
       - uses: actions/upload-artifact@v4
         with:
           name: Turath-Albani-APK
