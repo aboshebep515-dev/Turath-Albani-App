@@ -52,6 +52,23 @@ jobs:
               if suffix in {".pdf", ".mp3", ".m4a", ".ogg", ".wav", ".jpg", ".jpeg", ".png", ".webp", ".json"}:
                   print(suffix, count)
           print("===== SOURCE INVENTORY END =====")
+          print("===== SOURCE FILE MAP =====")
+          for p in sorted(Path(".").rglob("*")):
+              if p.is_file() and ".git" not in p.parts:
+                  print(p.as_posix(), p.stat().st_size)
+          print("===== APP FEATURE REFERENCES =====")
+          terms = ("INITIAL_BOOKS", "quotes_gallery", "Notification", "notification", "serviceWorker", "showNotification", "generateImage", "image generation", "مكتبة الصور", "القارئ")
+          exts = {".js", ".jsx", ".ts", ".tsx", ".json", ".html", ".css"}
+          for p in Path(".").rglob("*"):
+              if p.is_file() and p.suffix.lower() in exts and p.stat().st_size < 5000000:
+                  try:
+                      data = p.read_text(encoding="utf-8")
+                  except Exception:
+                      continue
+                  found = [term for term in terms if term in data]
+                  if found:
+                      print(p.as_posix(), "MATCHES:", ", ".join(found))
+          print("===== APP FEATURE REFERENCES END =====")
           PY
 
       - name: Build app files and books
